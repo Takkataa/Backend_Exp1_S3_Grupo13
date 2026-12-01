@@ -1,7 +1,7 @@
 # Backend Clínica PetSalud
 
 API REST de la Clínica PetSalud con seguridad basada en **Spring Security + JWT**.
-Proyecto de la asignatura Desarrollo Backend II (PBY2202), actividad "Integrando seguridad en aplicaciones Backend".
+Proyecto de la asignatura Desarrollo Backend II (PBY2202), semana 6: integración de pruebas unitarias y validación de seguridad del backend.
 
 **Repositorio:** https://github.com/Takkataa/Backend_Exp1_S3_Grupo13
 
@@ -13,7 +13,7 @@ Proyecto de la asignatura Desarrollo Backend II (PBY2202), actividad "Integrando
 - 44 endpoints: usuarios, mascotas, citas, expedientes médicos, productos, ventas, notificaciones y recompensas.
 - Ejecución con **Docker Compose** (API + MySQL).
 - **Monitoreo de seguridad**: logins fallidos, accesos denegados (403) y solicitudes sin token (401) quedan en el log.
-- **94 pruebas automáticas** (JUnit 5 + Mockito) con reporte de cobertura JaCoCo.
+- **118 pruebas automáticas** (JUnit 5 + Mockito), con pruebas de servicios y seguridad y reporte de cobertura JaCoCo.
 
 ## Requisitos
 
@@ -108,14 +108,42 @@ Rutas públicas: solo `/api/login` y `/api/usuarios/registro`. El token dura 1 h
 
 Las pruebas usan una base **H2 en memoria**, así que **no necesitan MySQL ni Docker**: solo Java 17+.
 
+La batería incluye **94 pruebas de seguridad y arranque** y **24 pruebas unitarias de servicios**, con seis casos para cada entidad: Cita, ExpedienteMedico, Mascota y Venta. Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
+
+Desde la raíz del proyecto, en Linux o macOS:
+
 ```bash
-./mvnw test            # Windows: mvnw.cmd test
+./mvnw clean test
 ```
+
+En Windows PowerShell o en la terminal de VS Code:
+
+```powershell
+.\mvnw.cmd clean test
+```
+
+La ejecución registrada el **30 de noviembre de 2026** terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**.
+
+| Métrica global JaCoCo | Cobertura |
+|---|---|
+| Instrucciones | 74,45 % (1.361 de 1.828) |
+| Decisiones | 75 % (45 de 60) |
+| Líneas | 73,61 % (318 de 432) |
+
+| Servicio requerido | Pruebas unitarias | Cobertura de instrucciones |
+|---|---:|---:|
+| `CitaServiceImpl` | 6 | 95 % |
+| `ExpedienteMedicoServiceImpl` | 6 | 100 % |
+| `MascotaServiceImpl` | 6 | 100 % |
+| `VentaServiceImpl` | 6 | 100 % |
+
+Los porcentajes se calculan a partir de los contadores del XML de JaCoCo. La cobertura global incluye otros componentes del proyecto; aprobar estas pruebas no garantiza que todas las reglas de negocio y todos los casos límite estén cubiertos.
 
 | Reporte | Dónde queda |
 |---|---|
 | Resultado de cada prueba (XML/TXT) | `target/surefire-reports/` |
 | Cobertura de código (HTML) | `target/site/jacoco/index.html` (abrir en el navegador) |
+| Contadores de cobertura (XML/CSV) | `target/site/jacoco/jacoco.xml` y `target/site/jacoco/jacoco.csv` |
 
 Organización:
 
@@ -130,6 +158,11 @@ src/test/java/com/petsalud/backendpetsalud/
 │   ├── ConfiguracionJwtSecretTest.java Sin JWT_SECRET (o inválido) la aplicación no arranca
 │   └── AuditoriaSeguridadTest.java     Monitoreo: logins fallidos, 401 y 403 quedan en el log
 ├── controller/*SeguridadTest.java      Acceso por rol a Cita, ExpedienteMedico, Mascota y Venta (401 / 403 / permitido)
+├── service/                            Pruebas unitarias de servicios con Mockito (6 por entidad)
+│   ├── CitaServiceImplTest.java         Agendamiento, estado, referencias inexistentes y cancelación
+│   ├── ExpedienteMedicoServiceImplTest.java  Registro, consultas, historial, referencias y eliminación
+│   ├── MascotaServiceImplTest.java      Propietarios, actualización y relaciones con citas y expedientes
+│   └── VentaServiceImplTest.java        Ventas, productos, compradores, totales y stock
 └── BackendpetsaludApplicationTests     Arranque del contexto
 src/test/resources/application.properties   Configuración de pruebas (H2 y clave JWT de prueba)
 ```
@@ -192,7 +225,7 @@ src/main/java/com/petsalud/backendpetsalud/
 └── security/     SecurityConfig, JwtUtil, JwtAuthenticationFilter, UsuarioDetailsService,
                   UsuarioDetails, AuthorizationService, DataInitializer
 src/test/          Pruebas JUnit (ver sección "Pruebas automáticas")
-docs/             Guía completa, resumen técnico, pruebas de seguridad y colección de Postman
+docs/             Guía completa, pruebas de seguridad y colección de Postman
 Dockerfile · docker-compose.yml · .env.example
 ```
 

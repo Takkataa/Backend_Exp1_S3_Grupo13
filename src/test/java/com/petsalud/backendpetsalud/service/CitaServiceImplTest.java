@@ -1,0 +1,142 @@
+
+package com.petsalud.backendpetsalud.service;
+
+import com.petsalud.backendpetsalud.entity.*;
+import com.petsalud.backendpetsalud.repository.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class CitaServiceImplTest {
+
+    @Mock
+    private CitaRepository citaRepository;
+
+    @Mock
+    private MascotaRepository mascotaRepository;
+
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    @InjectMocks
+    private CitaServiceImpl citaService;
+
+    private Mascota mascota;
+    private Usuario veterinario;
+    private LocalDateTime fecha;
+
+    @BeforeEach
+    void configurar() {
+        mascota = Mascota.builder()
+                .id(1L)
+                .nombre("Max")
+                .build();
+
+        veterinario = Usuario.builder()
+                .id(2L)
+                .rol(Rol.VETERINARIO)
+                .build();
+
+        fecha = LocalDateTime.now().plusDays(1);
+    }
+
+    @Test
+    void debeAgendarCitaCorrectamente() {
+        when(mascotaRepository.findById(1L))
+                .thenReturn(Optional.of(mascota));
+
+        when(usuarioRepository.findById(2L))
+                .thenReturn(Optional.of(veterinario));
+
+        when(citaRepository.save(any(Cita.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Cita resultado = citaService.agendarCita(
+                1L, 2L, fecha, "Vacunación");
+
+        assertNotNull(resultado);
+        assertEquals("Agendada", resultado.getEstado());
+        assertEquals(fecha, resultado.getFechaHora());
+        assertEquals("Vacunación", resultado.getMotivo());
+        assertSame(mascota, resultado.getMascota());
+        assertSame(veterinario, resultado.getVeterinario());
+
+        verify(citaRepository).save(any(Cita.class));
+    }
+
+    @Test
+    void debeActualizarEstadoCita() {
+        Cita cita = Cita.builder()
+                .id(1L)
+                .estado("Agendada")
+                .build();
+
+        when(citaRepository.findById(1L))
+                .thenReturn(Optional.of(cita));
+
+        when(citaRepository.save(any(Cita.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Cita resultado = citaService.actualizarEstadoCita(
+                1L, "Completada");
+
+        assertEquals("Completada", resultado.getEstado());
+
+        verify(citaRepository).save(cita);
+    }
+
+    @Test
+    void debeRechazarMascotaInexistente() {
+        when(mascotaRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> citaService.agendarCita(
+                        99L, 2L, fecha, "Consulta"));
+
+        verify(citaRepository, never()).save(any());
+    }
+
+    @Test
+    void debeRechazarVeterinarioInexistente() {
+        when(mascotaRepository.findById(1L))
+                .thenReturn(Optional.of(mascota));
+
+        when(usuarioRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> citaService.agendarCita(
+                        1L, 99L, fecha, "Consulta"));
+
+        verify(citaRepository, never()).save(any());
+    }
+
+    @Test
+    void debeRechazarActualizacionDeCitaInexistente() {
+        when(citaRepository.findById(99L))
+                .thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> citaService.actualizarEstadoCita(
+                        99L, "Completada"));
+    }
+
+    @Test
+    void debeCancelarCita() {
+        citaService.cancelarCita(1L);
+
+        verify(citaRepository).deleteById(1L);
+    }
+}
