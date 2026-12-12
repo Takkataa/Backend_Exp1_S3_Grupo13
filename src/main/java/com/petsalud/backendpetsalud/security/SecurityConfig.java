@@ -2,6 +2,7 @@ package com.petsalud.backendpetsalud.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -38,8 +39,39 @@ public class SecurityConfig {
         this.auditoria = auditoria;
     }
 
-    // Cadena de filtros de seguridad: se ejecuta en cada solicitud HTTP.
+    /** Rutas de la documentación OpenAPI: el contrato JSON y la interfaz Swagger UI. */
+    public static final String[] RUTAS_DOCUMENTACION = {
+            "/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
+            "/swagger-ui.html", "/swagger-ui/**"
+    };
+
+    /**
+     * Cadena exclusiva para la documentación (se evalúa primero, @Order(1)).
+     * - Es pública: el contrato no expone datos, y Postman debe poder importarlo sin token.
+     *   Probar los endpoints desde Swagger UI sigue exigiendo el JWT (botón "Authorize").
+     * - Usa una CSP menos estricta que la API, porque Swagger UI es una página web que necesita
+     *   cargar sus propios scripts, estilos e íconos. Sigue prohibiendo contenido de otros dominios.
+     */
     @Bean
+    @Order(1)
+    public SecurityFilterChain documentacionFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher(RUTAS_DOCUMENTACION)
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .formLogin(AbstractHttpConfigurer::disable)
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                                        + "frame-ancestors 'none'")));
+        return http.build();
+    }
+
+    // Cadena de filtros de seguridad de la API: se ejecuta en todas las demás solicitudes HTTP.
+    @Bean
+    @Order(2)
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // Filtro propio que lee y valida el token JWT.
         JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtUtil, usuarioDetailsService);

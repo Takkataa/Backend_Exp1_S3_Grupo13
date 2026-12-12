@@ -98,7 +98,7 @@ class FiltroJwtTest extends SeguridadTestBase {
     void postConJwt_noRequiereCsrf() throws Exception {
         post("/api/productos", tokenVeterinario, """
                 {"nombre": "Collar", "precio": 4990, "stock": 5, "categoria": "Accesorios"}
-                """).andExpect(status().isOk());
+                """).andExpect(status().isCreated()); // S8: los POST devuelven 201 Created + Location
     }
 
     @Test
