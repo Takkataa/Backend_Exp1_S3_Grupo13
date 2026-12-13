@@ -1,9 +1,21 @@
 # Backend Clínica PetSalud
 
 API REST de la Clínica PetSalud con seguridad basada en **Spring Security + JWT**.
-Proyecto de la asignatura Desarrollo Backend II (PBY2202). Semana 8: documentación de la API con **OpenAPI / Swagger UI** y enlaces dinámicos con **HATEOAS**, sobre la seguridad y las pruebas de las semanas anteriores.
+Proyecto de la asignatura Desarrollo Backend II (PBY2202). Semana 8: documentación de la API con **OpenAPI / Swagger UI** y enlaces dinámicos con **HATEOAS**, sobre la seguridad y las pruebas de las semanas anteriores. También incorpora las reglas de negocio pedidas en la retroalimentación de la Sumativa 2.
 
 **Repositorio:** https://github.com/Takkataa/Backend_Exp1_S3_Grupo13
+
+## Entregas de este repositorio
+
+El nombre `Backend_Exp1_S3_Grupo13` viene de la primera entrega (Experiencia 1, Semana 3). Se mantuvo para no romper los enlaces ya entregados; el repositorio contiene la evolución completa del proyecto. La rama `main` siempre tiene la **versión más reciente (Semana 8)**. Cada entrega anterior se puede revisar en su commit:
+
+| Entrega | Contenido | Commit |
+|---|---|---|
+| Sumativa 1 (Semana 3) | Seguridad con Spring Security + JWT, roles y Docker Compose | `3d63fd0` (8 nov 2026) |
+| Sumativa 2 (Semana 6) | 118 pruebas (seguridad, servicios), H2, JaCoCo y auditoría de seguridad | `b76653e` (30 nov 2026) |
+| Sumativa 3 (Semana 8) | OpenAPI / Swagger UI, HATEOAS y mejoras según la retroalimentación de la Sumativa 2 | `main` (diciembre 2026) |
+
+Para ver una entrega anterior: `git checkout <commit>` (y `git checkout main` para volver).
 
 ## Qué incluye
 
@@ -13,10 +25,11 @@ Proyecto de la asignatura Desarrollo Backend II (PBY2202). Semana 8: documentaci
 - 47 endpoints: usuarios, mascotas, citas, expedientes médicos, productos, ventas, notificaciones y recompensas.
 - **Documentación OpenAPI 3** generada con springdoc: contrato en `/v3/api-docs` e interfaz interactiva en `/swagger-ui.html`.
 - **HATEOAS (formato HAL)**: las respuestas de mascotas, citas, expedientes, productos, ventas y recompensas incluyen `_links` hacia los recursos relacionados y las acciones disponibles.
-- **Errores coherentes**: los datos inválidos responden 400 con un cuerpo estándar `application/problem+json` (RFC 7807).
+- **Errores coherentes**: los datos inválidos responden 400 y los conflictos 409, con un cuerpo estándar `application/problem+json` (RFC 7807).
+- **Reglas de negocio** (retroalimentación de la Sumativa 2): las citas se cancelan sin borrarse, los estados siguen transiciones válidas, no se agenda dos veces al mismo veterinario a la misma hora, los expedientes incompletos se rechazan y la venta es atómica.
 - Ejecución con **Docker Compose** (API + MySQL).
 - **Monitoreo de seguridad**: logins fallidos, accesos denegados (403) y solicitudes sin token (401) quedan en el log.
-- **139 pruebas automáticas** (JUnit 5 + Mockito): servicios, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
+- **151 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
 
 ## Requisitos
 
@@ -148,7 +161,7 @@ Guía completa para probar y documentar (enlaces de cada entidad, checklist de S
 
 Las pruebas usan una base **H2 en memoria**, así que **no necesitan MySQL ni Docker**: solo Java 17+.
 
-La batería incluye **94 pruebas de seguridad y arranque**, **24 pruebas unitarias de servicios** y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS), con seis casos para cada entidad: Cita, ExpedienteMedico, Mascota y Venta. Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
+La batería incluye **94 pruebas de seguridad y arranque**, **28 pruebas unitarias de servicios** (10 de Cita y 6 de ExpedienteMedico, Mascota y Venta), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica) y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
 
 Desde la raíz del proyecto, en Linux o macOS:
 
@@ -162,13 +175,15 @@ En Windows PowerShell o en la terminal de VS Code:
 .\mvnw.cmd clean test
 ```
 
-La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas, para un total de **139**.
+La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 12 pruebas de reglas de negocio, para un total de **151**.
 
 | Métrica global JaCoCo | Cobertura |
 |---|---|
 | Instrucciones | 74,45 % (1.361 de 1.828) |
 | Decisiones | 75 % (45 de 60) |
 | Líneas | 73,61 % (318 de 432) |
+
+Cobertura medida en la semana 6 (antes de las reglas de negocio de la semana 8):
 
 | Servicio requerido | Pruebas unitarias | Cobertura de instrucciones |
 |---|---:|---:|
@@ -198,11 +213,13 @@ src/test/java/com/petsalud/backendpetsalud/
 │   ├── ConfiguracionJwtSecretTest.java Sin JWT_SECRET (o inválido) la aplicación no arranca
 │   └── AuditoriaSeguridadTest.java     Monitoreo: logins fallidos, 401 y 403 quedan en el log
 ├── controller/*SeguridadTest.java      Acceso por rol a Cita, ExpedienteMedico, Mascota y Venta (401 / 403 / permitido)
+├── controller/ReglasNegocioTest.java   Cancelar conserva la cita, estados y transiciones, horario ocupado, expediente incompleto
 ├── documentacion/                      Semana 8: contrato OpenAPI y enlaces HATEOAS
 │   ├── OpenApiDocumentacionTest.java   /v3/api-docs público, JWT declarado, rutas y operaciones documentadas, exporta el JSON
 │   └── HateoasEnlacesTest.java         _links de las 6 entidades, colecciones HAL, 201 + Location y errores 400
-├── service/                            Pruebas unitarias de servicios con Mockito (6 por entidad)
-│   ├── CitaServiceImplTest.java         Agendamiento, estado, referencias inexistentes y cancelación
+├── service/                            Pruebas unitarias de servicios con Mockito
+│   ├── CitaServiceImplTest.java         Agendamiento, estados válidos, transiciones, horario ocupado y cancelación
+│   ├── VentaAtomicaTest.java            Integración: si falla el segundo producto, no se descuenta ningún stock
 │   ├── ExpedienteMedicoServiceImplTest.java  Registro, consultas, historial, referencias y eliminación
 │   ├── MascotaServiceImplTest.java      Propietarios, actualización y relaciones con citas y expedientes
 │   └── VentaServiceImplTest.java        Ventas, productos, compradores, totales y stock
@@ -211,6 +228,20 @@ src/test/resources/application.properties   Configuración de pruebas (H2 y clav
 ```
 
 Detalle de la configuración, matriz de permisos probada y hallazgos: `docs/PRUEBAS_SEGURIDAD.md`.
+
+### Mejoras según la retroalimentación de la Sumativa 2
+
+Cada mejora se hizo con el ciclo **rojo → verde**: primero se escribió la prueba que describe lo que el sistema *debería* hacer (falló), luego se corrigió el código hasta que pasó.
+
+| Observación | Cambio en el código | Prueba |
+|---|---|---|
+| La prueba de cancelación esperaba `deleteById`, es decir, validaba el defecto | `cancelarCita` conserva la cita con estado `Cancelada` y la devuelve (200). Las acciones `cancelar` y `actualizar-estado` desaparecen de sus `_links` | `debeCancelarCitaConservandolaConEstadoCancelada`, `cancelar_conservaLaCita` |
+| No había casos de estados inválidos | Enum `EstadoCita` con transiciones: solo `Agendada → Completada` o `Agendada → Cancelada`. Estado inexistente: 400; transición no permitida: 409 | `debeRechazarEstadoInvalido`, `debeRechazarCambioDesdeEstadoFinal`, `estadoInvalido_400`, `completadaNoSeCancela_409` |
+| No había casos de horario ocupado | Antes de agendar se revisa si el veterinario ya tiene una cita activa a esa hora (409). Una cita cancelada libera el horario | `debeRechazarHorarioOcupado`, `horarioOcupado_409`, `horarioLiberadoAlCancelar` |
+| No había casos de expediente incompleto | Bean Validation (`@NotBlank`, `@Valid`): descripción, diagnóstico y tratamiento son obligatorios. Responde 400 con la lista de campos en `errores` | `expedienteIncompleto_400` |
+| La venta no era atómica | Se valida el stock de todos los productos antes de descontar y `@Transactional` deshace cualquier cambio si algo falla | `VentaAtomicaTest.ventaFallida_noDescuentaNingunStock` |
+
+Pendiente: la revisión de horario no bloquea dos solicitudes **simultáneas** para el mismo horario. Para eso haría falta un bloqueo en la base de datos (por ejemplo, `@Lock(PESSIMISTIC_WRITE)` sobre la agenda del veterinario) y una prueba con dos hilos.
 
 ## Monitoreo de seguridad
 

@@ -1,6 +1,7 @@
 package com.petsalud.backendpetsalud.service;
 
 import com.petsalud.backendpetsalud.entity.Cita;
+import com.petsalud.backendpetsalud.entity.EstadoCita;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.repository.CitaRepository;
@@ -9,6 +10,7 @@ import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.service.CitaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -33,6 +35,7 @@ public class CitaServiceImpl implements CitaService {
     private UsuarioRepository usuarioRepository;
 
     @Override
+    @Transactional
     public Cita agendarCita(Long mascotaId, Long veterinarioId, LocalDateTime fechaHora, String motivo) {
         // Se validan que la mascota y el veterinario existan; si no, se lanza IllegalArgumentException.
         Mascota mascota = mascotaRepository.findById(mascotaId)
@@ -41,7 +44,11 @@ public class CitaServiceImpl implements CitaService {
         Usuario veterinario = usuarioRepository.findById(veterinarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Veterinario no encontrado"));
 
-        // Opcional: Verificar disponibilidad del veterinario en ese horario
+        // El veterinario no puede tener dos citas activas a la misma hora (una cancelada libera el horario).
+        if (citaRepository.existsByVeterinarioIdAndFechaHoraAndEstadoNot(
+                veterinario.getId(), fechaHora, EstadoCita.CANCELADA.getValor())) {
+            throw new ConflictoException("El veterinario ya tiene una cita agendada el " + fechaHora);
+        }
 
         // Se construye la cita con estado inicial "Agendada".
         Cita cita = Cita.builder()
@@ -49,7 +56,7 @@ public class CitaServiceImpl implements CitaService {
                 .veterinario(veterinario)
                 .fechaHora(fechaHora)
                 .motivo(motivo)
-                .estado("Agendada")
+                .estado(EstadoCita.AGENDADA.getValor())
                 .build();
 
         return citaRepository.save(cita);
@@ -66,17 +73,37 @@ public class CitaServiceImpl implements CitaService {
     }
 
     @Override
+    @Transactional
     public Cita actualizarEstadoCita(Long id, String nuevoEstado) {
-        // Solo se modifica el estado; el resto de la cita se mantiene.
-        return citaRepository.findById(id).map(cita -> {
-            cita.setEstado(nuevoEstado);
-            return citaRepository.save(cita);
-        }).orElseThrow(() -> new IllegalArgumentException("Cita no encontrada"));
+        // Primero se valida el texto: un estado inexistente es un error del cliente (400).
+        EstadoCita destino = EstadoCita.desde(nuevoEstado);
+        Cita cita = citaRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Cita no encontrada"));
+        return cambiarEstado(cita, destino);
     }
 
     @Override
-    public void cancelarCita(Long id) {
-        citaRepository.deleteById(id);
+    @Transactional
+    public Cita cancelarCita(Long id) {
+        // Antes se borraba la cita (deleteById) y se perdía el historial.
+        // Ahora se conserva con estado "Cancelada" y se libera el horario del veterinario.
+        Cita cita = citaRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Cita no encontrada"));
+        return cambiarEstado(cita, EstadoCita.CANCELADA);
+    }
+
+    /**
+     * Aplica la transición si está permitida (Agendada -> Completada | Cancelada).
+     * Desde un estado final no se puede cambiar: responde 409.
+     */
+    private Cita cambiarEstado(Cita cita, EstadoCita destino) {
+        EstadoCita actual = EstadoCita.desde(cita.getEstado());
+        if (!actual.puedeCambiarA(destino)) {
+            throw new ConflictoException("No se puede cambiar una cita " + actual.getValor()
+                    + " a " + destino.getValor());
+        }
+        cita.setEstado(destino.getValor());
+        return citaRepository.save(cita);
     }
 
     @Override

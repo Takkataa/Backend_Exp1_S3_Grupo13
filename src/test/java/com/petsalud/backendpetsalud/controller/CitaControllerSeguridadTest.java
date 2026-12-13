@@ -95,9 +95,9 @@ class CitaControllerSeguridadTest extends SeguridadTestBase {
     }
 
     @Test
-    @DisplayName("DELETE /api/citas/{id}: VETERINARIO 204")
-    void cancelar_veterinario_204() throws Exception {
-        delete("/api/citas/" + cita.getId(), tokenVeterinario).andExpect(status().isNoContent());
+    @DisplayName("DELETE /api/citas/{id}: VETERINARIO 200 (la cita se conserva con estado Cancelada)")
+    void cancelar_veterinario_200() throws Exception {
+        delete("/api/citas/" + cita.getId(), tokenVeterinario).andExpect(status().isOk());
     }
 
     @Test

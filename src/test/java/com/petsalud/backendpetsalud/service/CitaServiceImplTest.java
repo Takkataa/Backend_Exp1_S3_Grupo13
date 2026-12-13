@@ -133,10 +133,92 @@ class CitaServiceImplTest {
                         99L, "Completada"));
     }
 
-    @Test
-    void debeCancelarCita() {
-        citaService.cancelarCita(1L);
+    // ---------------------------------------------------------------------------------------------
+    // Reglas agregadas según la retroalimentación de la Sumativa 2 (ciclo rojo -> verde).
+    // ---------------------------------------------------------------------------------------------
 
-        verify(citaRepository).deleteById(1L);
+    @Test
+    void debeCancelarCitaConservandolaConEstadoCancelada() {
+        // Antes esta prueba esperaba deleteById, es decir, validaba el defecto. Ahora describe lo que
+        // el sistema debería hacer: la cita se conserva con estado "Cancelada".
+        Cita cita = Cita.builder()
+                .id(1L)
+                .estado("Agendada")
+                .build();
+
+        when(citaRepository.findById(1L))
+                .thenReturn(Optional.of(cita));
+
+        when(citaRepository.save(any(Cita.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Cita resultado = citaService.cancelarCita(1L);
+
+        assertEquals("Cancelada", resultado.getEstado());
+        verify(citaRepository).save(cita);
+        verify(citaRepository, never()).deleteById(any());
+    }
+
+    @Test
+    void debeRechazarCancelacionDeCitaCompletada() {
+        Cita cita = Cita.builder()
+                .id(1L)
+                .estado("Completada")
+                .build();
+
+        when(citaRepository.findById(1L))
+                .thenReturn(Optional.of(cita));
+
+        assertThrows(ConflictoException.class,
+                () -> citaService.cancelarCita(1L));
+
+        assertEquals("Completada", cita.getEstado());
+        verify(citaRepository, never()).save(any());
+    }
+
+    @Test
+    void debeRechazarEstadoInvalido() {
+        assertThrows(IllegalArgumentException.class,
+                () -> citaService.actualizarEstadoCita(
+                        1L, "Terminada"));
+
+        verify(citaRepository, never()).save(any());
+    }
+
+    @Test
+    void debeRechazarCambioDesdeEstadoFinal() {
+        Cita cita = Cita.builder()
+                .id(1L)
+                .estado("Cancelada")
+                .build();
+
+        when(citaRepository.findById(1L))
+                .thenReturn(Optional.of(cita));
+
+        assertThrows(ConflictoException.class,
+                () -> citaService.actualizarEstadoCita(
+                        1L, "Completada"));
+
+        assertEquals("Cancelada", cita.getEstado());
+        verify(citaRepository, never()).save(any());
+    }
+
+    @Test
+    void debeRechazarHorarioOcupado() {
+        when(mascotaRepository.findById(1L))
+                .thenReturn(Optional.of(mascota));
+
+        when(usuarioRepository.findById(2L))
+                .thenReturn(Optional.of(veterinario));
+
+        when(citaRepository.existsByVeterinarioIdAndFechaHoraAndEstadoNot(
+                2L, fecha, "Cancelada"))
+                .thenReturn(true);
+
+        assertThrows(ConflictoException.class,
+                () -> citaService.agendarCita(
+                        1L, 2L, fecha, "Consulta"));
+
+        verify(citaRepository, never()).save(any());
     }
 }

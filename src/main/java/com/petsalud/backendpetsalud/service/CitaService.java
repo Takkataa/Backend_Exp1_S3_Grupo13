@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface CitaService {
     /**
      * Agenda una cita para una mascota con un veterinario. Estado inicial: "Agendada".
+     *
+     * @throws ConflictoException si el veterinario ya tiene una cita activa a esa hora (409)
      */
     Cita agendarCita(Long mascotaId, Long veterinarioId, LocalDateTime fechaHora, String motivo);
     /**
@@ -23,13 +25,19 @@ public interface CitaService {
      */
     List<Cita> listarTodasLasCitas();
     /**
-     * Cambia el estado de una cita (Agendada, Cancelada, Completada).
+     * Cambia el estado de una cita. Solo se permite Agendada -> Completada o Agendada -> Cancelada.
+     *
+     * @throws IllegalArgumentException si la cita no existe o el estado no es válido (400)
+     * @throws ConflictoException si la cita ya está Completada o Cancelada (409)
      */
     Cita actualizarEstadoCita(Long id, String nuevoEstado);
     /**
-     * Cancela (elimina) una cita.
+     * Cancela una cita: la conserva con estado "Cancelada" (no la borra) y libera el horario.
+     *
+     * @throws IllegalArgumentException si la cita no existe (400)
+     * @throws ConflictoException si la cita ya está Completada o Cancelada (409)
      */
-    void cancelarCita(Long id);
+    Cita cancelarCita(Long id);
     /**
      * Citas de una mascota.
      */

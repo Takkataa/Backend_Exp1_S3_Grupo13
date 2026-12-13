@@ -134,8 +134,8 @@ pm.collectionVariables.set("idMascota", pm.response.json().id);
 Notas generales:
 - El token dura **1 hora**; si empiezas a recibir 401, repite los logins.
 - No se necesita token CSRF (la API es stateless y el token va en el header `Authorization`).
-- **Códigos esperados:** `401` = sin token o token inválido · `403` = token válido pero sin permiso · `404` = recurso inexistente consultado con permiso suficiente · `204` = eliminado / sin contenido.
-- Los errores de negocio (email repetido, id inexistente al crear algo) devuelven **500**, porque el proyecto no tiene un manejador global de excepciones. Es el comportamiento esperado del código base.
+- **Códigos esperados:** `401` = sin token o token inválido · `403` = token válido pero sin permiso · `404` = recurso inexistente consultado con permiso suficiente · `204` = eliminado / sin contenido · `409` = conflicto con el estado actual (horario ocupado o cita ya Completada/Cancelada).
+- Los errores de negocio (email repetido, id inexistente al crear algo, expediente incompleto) devuelven **400** con un cuerpo `application/problem+json` que explica el error (`ManejadorGlobalErrores`, Semana 8).
 
 ### 6.2 Paso A: preparar usuarios y tokens (ejecutar en este orden)
 
@@ -197,7 +197,7 @@ Los datos van como **parámetros de URL** (pestaña **Params**), sin body. La fe
 
 | # | Método y URL | Token | Esperado | Guardar |
 |---|---|---|---|---|
-| C18 | `POST {{baseUrl}}/api/citas?mascotaId={{idMascota}}&veterinarioId={{idVet}}&fechaHora=2026-12-01T10:30:00&motivo=Control` | `tokenCliente` | 200, estado `Agendada` | `idCita` |
+| C18 | `POST {{baseUrl}}/api/citas?mascotaId={{idMascota}}&veterinarioId={{idVet}}&fechaHora=2026-12-01T10:30:00&motivo=Control` | `tokenCliente` | 201, estado `Agendada` (repetir el mismo horario da **409**) | `idCita` |
 | C19 | misma URL que C18 | `tokenCliente2` | **403** (mascota ajena) | |
 | C20 | `GET {{baseUrl}}/api/citas/{{idCita}}` | `tokenVet` | 200 | |
 | C21 | `GET {{baseUrl}}/api/citas/{{idCita}}` | `tokenCliente` | **403** | |
@@ -280,14 +280,14 @@ Comprobación extra: repite C39 y verifica que el stock de ambos productos bajó
 
 ### 6.5 Paso D: eliminaciones y limpieza
 
-Primero comprueba que **solo el ADMIN** puede borrar (filas D1 a D3), luego borra con `tokenAdmin`. Todos devuelven **204**.
+Primero comprueba que **solo el ADMIN** puede borrar (filas D1 a D3), luego borra con `tokenAdmin`. Todos devuelven **204**, salvo D4 (las citas no se borran, se cancelan).
 
 | # | Método y URL | Token | Esperado |
 |---|---|---|---|
 | D1 | `DELETE {{baseUrl}}/api/productos/{{idProducto}}` | `tokenVet` | **403** |
 | D2 | `DELETE {{baseUrl}}/api/mascotas/{{idMascota}}` | `tokenCliente` | **403** |
 | D3 | `DELETE {{baseUrl}}/api/usuarios/{{idCliente2}}` | `tokenVet` | **403** |
-| D4 | `DELETE {{baseUrl}}/api/citas/{{idCita}}` | `tokenVet` | 204 (las citas las cancela VETERINARIO o ADMIN) |
+| D4 | `DELETE {{baseUrl}}/api/citas/{{idCita}}` | `tokenVet` | **409**: la cita ya quedó `Completada` en C22 y un estado final no se cancela. Con una cita `Agendada` responde 200 y la cita queda con estado `Cancelada` (no se borra) |
 | D5 | `DELETE {{baseUrl}}/api/expedientes/{{idExpediente}}` | `tokenAdmin` | 204 |
 | D6 | `DELETE {{baseUrl}}/api/notificaciones/{{idNotificacion}}` | `tokenAdmin` | 204 |
 | D7 | `DELETE {{baseUrl}}/api/recompensas/{{idRecompensa}}` | `tokenAdmin` | 204 |
