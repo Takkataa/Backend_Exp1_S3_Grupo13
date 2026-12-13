@@ -18,6 +18,10 @@ public interface ExpedienteMedicoService {
      */
     Optional<ExpedienteMedico> obtenerRegistroPorId(Long id);
     /**
+     * Lista todos los registros clínicos.
+     */
+    List<ExpedienteMedico> listarTodosLosRegistros();
+    /**
      * Historial completo de una mascota.
      */
     List<ExpedienteMedico> listarRegistrosPorMascota(Long mascotaId);

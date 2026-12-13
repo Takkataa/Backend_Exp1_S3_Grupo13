@@ -41,6 +41,11 @@ public class MascotaServiceImpl implements MascotaService {
     }
 
     @Override
+    public List<Mascota> listarMascotas() {
+        return mascotaRepository.findAll();
+    }
+
+    @Override
     public Mascota actualizarMascota(Long id, Mascota mascotaActualizada) {
         // Se busca la mascota y se copian solo los campos editables (el propietario no cambia).
         return mascotaRepository.findById(id).map(mascota -> {

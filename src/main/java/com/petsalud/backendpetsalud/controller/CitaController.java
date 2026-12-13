@@ -1,17 +1,34 @@
 package com.petsalud.backendpetsalud.controller;
 
 import com.petsalud.backendpetsalud.entity.Cita;
+import com.petsalud.backendpetsalud.hateoas.CitaModelAssembler;
 import com.petsalud.backendpetsalud.service.CitaService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.IanaLinkRelations;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
+
 /**
  * Endpoints REST de citas veterinarias (/api/citas).
+ * Las respuestas usan HATEOAS: cada cita incluye enlaces a su mascota, a los expedientes de la mascota
+ * y a las acciones disponibles (ver CitaModelAssembler).
  */
+@Tag(name = "Citas")
 @RestController
 @RequestMapping("/api/citas")
 public class CitaController {
@@ -20,31 +37,78 @@ public class CitaController {
     @Autowired
     private CitaService citaService;
 
+    // Agrega los enlaces HATEOAS a cada cita.
+    @Autowired
+    private CitaModelAssembler assembler;
+
+    /**
+     * GET /api/citas
+     * Seguridad: VETERINARIO/ADMIN.
+     */
+    @Operation(summary = "Listar todas las citas",
+            description = "Devuelve todas las citas registradas, cada una con sus enlaces HATEOAS. Roles: VETERINARIO o ADMIN.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de citas (HAL: _embedded.citas)"),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content)
+    })
+    @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
+    @GetMapping
+    public ResponseEntity<CollectionModel<EntityModel<Cita>>> listarCitas() {
+        List<EntityModel<Cita>> citas = citaService.listarTodasLasCitas().stream().map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(citas,
+                linkTo(methodOn(CitaController.class).listarCitas()).withSelfRel(),
+                linkTo(methodOn(CitaController.class).listarCitas()).withRel("crear-cita")));
+    }
+
     /**
      * POST /api/citas
      * Agenda una cita. La fecha llega en formato ISO 8601 (ej: 2026-12-01T10:30:00).
      * Seguridad: VETERINARIO/ADMIN, o un CLIENTE que sea dueño de la mascota.
      */
+    @Operation(summary = "Agendar una cita",
+            description = "Crea una cita en estado \"Agendada\". La respuesta incluye la cabecera Location con la URL "
+                    + "de la nueva cita. Roles: VETERINARIO, ADMIN o el CLIENTE dueño de la mascota.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Cita creada"),
+            @ApiResponse(responseCode = "400", description = "Fecha con formato inválido, o la mascota o el veterinario "
+                    + "no existen (cuerpo application/problem+json)", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "No es dueño de la mascota ni tiene un rol autorizado",
+                    content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN') or (hasRole('CLIENTE') and @authz.esDuenoMascota(#mascotaId))")
     @PostMapping
-    public ResponseEntity<Cita> agendarCita(
-            @RequestParam Long mascotaId,
-            @RequestParam Long veterinarioId,
-            @RequestParam String fechaHora, // Formato ISO 8601
-            @RequestParam String motivo) {
+    public ResponseEntity<EntityModel<Cita>> agendarCita(
+            @Parameter(description = "Id de la mascota", example = "1") @RequestParam Long mascotaId,
+            @Parameter(description = "Id del veterinario", example = "2") @RequestParam Long veterinarioId,
+            @Parameter(description = "Fecha y hora ISO 8601", example = "2026-12-15T10:30:00") @RequestParam String fechaHora,
+            @Parameter(description = "Motivo de la consulta", example = "Vacuna antirrábica") @RequestParam String motivo) {
         LocalDateTime fechaHoraParsed = LocalDateTime.parse(fechaHora);
         Cita nuevaCita = citaService.agendarCita(mascotaId, veterinarioId, fechaHoraParsed, motivo);
-        return ResponseEntity.ok(nuevaCita);
+        EntityModel<Cita> model = assembler.toModel(nuevaCita);
+        return ResponseEntity.created(model.getRequiredLink(IanaLinkRelations.SELF).toUri()).body(model);
     }
 
     /**
      * GET /api/citas/{id}
      * Seguridad: VETERINARIO/ADMIN.
      */
+    @Operation(summary = "Obtener una cita",
+            description = "Devuelve la cita con enlaces a su mascota, expedientes, agenda del veterinario y acciones. "
+                    + "Roles: VETERINARIO o ADMIN.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Cita encontrada"),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content),
+            @ApiResponse(responseCode = "404", description = "La cita no existe", content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @GetMapping("/{id}")
-    public ResponseEntity<Cita> obtenerCitaPorId(@PathVariable Long id) {
+    public ResponseEntity<EntityModel<Cita>> obtenerCitaPorId(
+            @Parameter(description = "Id de la cita", example = "10") @PathVariable Long id) {
         return citaService.obtenerCitaPorId(id)
+                .map(assembler::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -53,20 +117,37 @@ public class CitaController {
      * PUT /api/citas/{id}/estado
      * Seguridad: VETERINARIO/ADMIN.
      */
+    @Operation(summary = "Cambiar el estado de una cita",
+            description = "Actualiza el estado (Agendada, Completada o Cancelada). Roles: VETERINARIO o ADMIN.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Estado actualizado"),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content),
+            @ApiResponse(responseCode = "400", description = "La cita no existe", content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @PutMapping("/{id}/estado")
-    public ResponseEntity<Cita> actualizarEstadoCita(@PathVariable Long id, @RequestParam String estado) {
+    public ResponseEntity<EntityModel<Cita>> actualizarEstadoCita(
+            @Parameter(description = "Id de la cita", example = "10") @PathVariable Long id,
+            @Parameter(description = "Nuevo estado", example = "Completada") @RequestParam String estado) {
         Cita citaActualizada = citaService.actualizarEstadoCita(id, estado);
-        return ResponseEntity.ok(citaActualizada);
+        return ResponseEntity.ok(assembler.toModel(citaActualizada));
     }
 
     /**
      * DELETE /api/citas/{id}
      * Seguridad: VETERINARIO/ADMIN.
      */
+    @Operation(summary = "Cancelar una cita", description = "Elimina la cita. Roles: VETERINARIO o ADMIN.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Cita cancelada"),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> cancelarCita(@PathVariable Long id) {
+    public ResponseEntity<Void> cancelarCita(
+            @Parameter(description = "Id de la cita", example = "10") @PathVariable Long id) {
         citaService.cancelarCita(id);
         return ResponseEntity.noContent().build();
     }
@@ -75,36 +156,68 @@ public class CitaController {
      * GET /api/citas/mascota/{mascotaId}
      * Seguridad: VETERINARIO/ADMIN, o el dueño de la mascota.
      */
+    @Operation(summary = "Citas de una mascota",
+            description = "Historial de citas de la mascota. Roles: VETERINARIO, ADMIN o el CLIENTE dueño de la mascota.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Citas de la mascota"),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "No es dueño de la mascota ni tiene un rol autorizado",
+                    content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN') or @authz.esDuenoMascota(#mascotaId)")
     @GetMapping("/mascota/{mascotaId}")
-    public ResponseEntity<List<Cita>> listarCitasPorMascota(@PathVariable Long mascotaId) {
-        List<Cita> citas = citaService.listarCitasPorMascota(mascotaId);
-        return ResponseEntity.ok(citas);
+    public ResponseEntity<CollectionModel<EntityModel<Cita>>> listarCitasPorMascota(
+            @Parameter(description = "Id de la mascota", example = "1") @PathVariable Long mascotaId) {
+        List<EntityModel<Cita>> citas = citaService.listarCitasPorMascota(mascotaId).stream()
+                .map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(citas,
+                linkTo(methodOn(CitaController.class).listarCitasPorMascota(mascotaId)).withSelfRel(),
+                linkTo(methodOn(MascotaController.class).obtenerMascotaPorId(mascotaId)).withRel("mascota")));
     }
 
     /**
      * GET /api/citas/veterinario/{veterinarioId}
      * Seguridad: VETERINARIO/ADMIN.
      */
+    @Operation(summary = "Agenda de un veterinario",
+            description = "Citas asignadas a un veterinario. Roles: VETERINARIO o ADMIN.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Citas del veterinario"),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @GetMapping("/veterinario/{veterinarioId}")
-    public ResponseEntity<List<Cita>> listarCitasPorVeterinario(@PathVariable Long veterinarioId) {
-        List<Cita> citas = citaService.listarCitasPorVeterinario(veterinarioId);
-        return ResponseEntity.ok(citas);
+    public ResponseEntity<CollectionModel<EntityModel<Cita>>> listarCitasPorVeterinario(
+            @Parameter(description = "Id del veterinario", example = "2") @PathVariable Long veterinarioId) {
+        List<EntityModel<Cita>> citas = citaService.listarCitasPorVeterinario(veterinarioId).stream()
+                .map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(citas,
+                linkTo(methodOn(CitaController.class).listarCitasPorVeterinario(veterinarioId)).withSelfRel()));
     }
 
     /**
      * GET /api/citas/entre-fechas?inicio=...&fin=...
      * Seguridad: VETERINARIO/ADMIN.
      */
+    @Operation(summary = "Citas entre dos fechas",
+            description = "Citas cuya fecha está dentro del rango indicado (ISO 8601). Roles: VETERINARIO o ADMIN.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Citas del rango"),
+            @ApiResponse(responseCode = "400", description = "Fecha con formato inválido", content = @Content),
+            @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content)
+    })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @GetMapping("/entre-fechas")
-    public ResponseEntity<List<Cita>> listarCitasEntreFechas(
-            @RequestParam String inicio,
-            @RequestParam String fin) {
+    public ResponseEntity<CollectionModel<EntityModel<Cita>>> listarCitasEntreFechas(
+            @Parameter(description = "Inicio del rango", example = "2026-12-01T00:00:00") @RequestParam String inicio,
+            @Parameter(description = "Fin del rango", example = "2026-12-31T23:59:59") @RequestParam String fin) {
         LocalDateTime inicioParsed = LocalDateTime.parse(inicio);
         LocalDateTime finParsed = LocalDateTime.parse(fin);
-        List<Cita> citas = citaService.listarCitasEntreFechas(inicioParsed, finParsed);
-        return ResponseEntity.ok(citas);
+        List<EntityModel<Cita>> citas = citaService.listarCitasEntreFechas(inicioParsed, finParsed).stream()
+                .map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(citas,
+                linkTo(methodOn(CitaController.class).listarCitasEntreFechas(inicio, fin)).withSelfRel()));
     }
 }

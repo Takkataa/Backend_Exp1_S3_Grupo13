@@ -18,6 +18,10 @@ public interface MascotaService {
      */
     Optional<Mascota> obtenerMascotaPorId(Long id);
     /**
+     * Lista todas las mascotas registradas.
+     */
+    List<Mascota> listarMascotas();
+    /**
      * Actualiza los datos de una mascota.
      */
     Mascota actualizarMascota(Long id, Mascota mascotaActualizada);

@@ -42,6 +42,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET en el archivo .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@petsalud.cl}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # URL base que muestra Swagger UI y que usa Postman al importar el contrato OpenAPI
+      OPENAPI_SERVER_URL: ${OPENAPI_SERVER_URL:-http://localhost:8080}
     ports:
       - "${APP_PORT:-8080}:8080"
 

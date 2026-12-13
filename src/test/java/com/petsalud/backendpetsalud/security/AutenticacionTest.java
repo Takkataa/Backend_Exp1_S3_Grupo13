@@ -8,7 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -103,15 +102,17 @@ class AutenticacionTest extends SeguridadTestBase {
     }
 
     @Test
-    @DisplayName("Registro con un email ya usado es rechazado")
-    void registro_emailDuplicado_esRechazado() {
-        // HALLAZGO: no existe un @RestControllerAdvice, por eso la IllegalArgumentException del servicio
-        // no se convierte en un 400. En MockMvc llega como excepción; en el servidor real se ve como 500.
-        assertThatThrownBy(() -> post("/api/usuarios/registro", null, """
+    @DisplayName("Registro con un email ya usado responde 400 con un mensaje claro (RFC 7807)")
+    void registro_emailDuplicado_esRechazado() throws Exception {
+        // Corregido en S8: antes la IllegalArgumentException terminaba en un 500. Ahora ManejadorGlobalErrores
+        // la convierte en 400 con un cuerpo application/problem+json.
+        post("/api/usuarios/registro", null, """
                 {"email": "cliente@test.cl", "password": "OtraClave1!", "nombre": "Copia"}
-                """))
-                .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasRootCauseMessage("El email ya está registrado");
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Solicitud inválida"))
+                .andExpect(jsonPath("$.detail").value("El email ya está registrado"))
+                .andExpect(jsonPath("$.instance").value("/api/usuarios/registro"));
     }
 
     // ---------- Cuentas internas (VETERINARIO / ADMIN) ----------

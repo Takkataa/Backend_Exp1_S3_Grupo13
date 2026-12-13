@@ -1,7 +1,7 @@
 # Backend Clínica PetSalud
 
 API REST de la Clínica PetSalud con seguridad basada en **Spring Security + JWT**.
-Proyecto de la asignatura Desarrollo Backend II (PBY2202), semana 6: integración de pruebas unitarias y validación de seguridad del backend.
+Proyecto de la asignatura Desarrollo Backend II (PBY2202). Semana 8: documentación de la API con **OpenAPI / Swagger UI** y enlaces dinámicos con **HATEOAS**, sobre la seguridad y las pruebas de las semanas anteriores.
 
 **Repositorio:** https://github.com/Takkataa/Backend_Exp1_S3_Grupo13
 
@@ -10,10 +10,13 @@ Proyecto de la asignatura Desarrollo Backend II (PBY2202), semana 6: integració
 - Autenticación con **JWT** (sin sesiones): el cliente hace login y envía el token en cada solicitud.
 - Contraseñas cifradas con **BCrypt**.
 - Autorización por **roles** (`@PreAuthorize`) y por propiedad del recurso (un cliente solo ve lo suyo).
-- 44 endpoints: usuarios, mascotas, citas, expedientes médicos, productos, ventas, notificaciones y recompensas.
+- 47 endpoints: usuarios, mascotas, citas, expedientes médicos, productos, ventas, notificaciones y recompensas.
+- **Documentación OpenAPI 3** generada con springdoc: contrato en `/v3/api-docs` e interfaz interactiva en `/swagger-ui.html`.
+- **HATEOAS (formato HAL)**: las respuestas de mascotas, citas, expedientes, productos, ventas y recompensas incluyen `_links` hacia los recursos relacionados y las acciones disponibles.
+- **Errores coherentes**: los datos inválidos responden 400 con un cuerpo estándar `application/problem+json` (RFC 7807).
 - Ejecución con **Docker Compose** (API + MySQL).
 - **Monitoreo de seguridad**: logins fallidos, accesos denegados (403) y solicitudes sin token (401) quedan en el log.
-- **118 pruebas automáticas** (JUnit 5 + Mockito), con pruebas de servicios y seguridad y reporte de cobertura JaCoCo.
+- **139 pruebas automáticas** (JUnit 5 + Mockito): servicios, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
 
 ## Requisitos
 
@@ -98,6 +101,43 @@ curl http://localhost:8080/api/usuarios -H "Authorization: Bearer <TOKEN>"
 
 Rutas públicas: solo `/api/login` y `/api/usuarios/registro`. El token dura 1 hora.
 
+## Documentación OpenAPI (Swagger UI) y HATEOAS
+
+Con la API levantada:
+
+| Qué | Dónde |
+|---|---|
+| Interfaz interactiva Swagger UI | http://localhost:8080/swagger-ui.html |
+| Contrato OpenAPI en JSON (para Postman) | http://localhost:8080/v3/api-docs |
+| Contrato en YAML | http://localhost:8080/v3/api-docs.yaml |
+
+Ambas rutas son públicas, pero **probar** los endpoints desde Swagger UI sigue exigiendo el token:
+ejecuta `POST /api/login`, copia el `token` y pégalo en el botón **Authorize** (sin la palabra `Bearer`).
+
+Sin levantar la API: `./mvnw test` genera el contrato en `target/openapi/petsalud-openapi.json`
+(lo escribe la prueba `OpenApiDocumentacionTest`). En Postman: **Import → File** y elegir ese archivo.
+
+Ejemplo de respuesta con HATEOAS (`GET /api/citas/10`, formato HAL):
+
+```json
+{
+  "id": 10, "fechaHora": "2026-12-15T10:30:00", "estado": "Agendada", "motivo": "Vacuna antirrábica",
+  "mascota": { "id": 1, "nombre": "Firulais", "...": "..." },
+  "_links": {
+    "self":               { "href": "http://localhost:8080/api/citas/10" },
+    "citas":              { "href": "http://localhost:8080/api/citas" },
+    "mascota":            { "href": "http://localhost:8080/api/mascotas/1" },
+    "expedientes":        { "href": "http://localhost:8080/api/expedientes/mascota/1" },
+    "citas-mascota":      { "href": "http://localhost:8080/api/citas/mascota/1" },
+    "agenda-veterinario": { "href": "http://localhost:8080/api/citas/veterinario/2" },
+    "actualizar-estado":  { "href": "http://localhost:8080/api/citas/10/estado" },
+    "cancelar":           { "href": "http://localhost:8080/api/citas/10" }
+  }
+}
+```
+
+Guía completa para probar y documentar (enlaces de cada entidad, checklist de Swagger y Postman): `docs/GUIA_OPENAPI_HATEOAS.md`.
+
 ## Pruebas con Postman
 
 - Colección lista para importar: `docs/postman/PetSalud_Informe.postman_collection.json` (10 pruebas: JWT, roles, CSRF, XSS y SQL Injection).
@@ -108,7 +148,7 @@ Rutas públicas: solo `/api/login` y `/api/usuarios/registro`. El token dura 1 h
 
 Las pruebas usan una base **H2 en memoria**, así que **no necesitan MySQL ni Docker**: solo Java 17+.
 
-La batería incluye **94 pruebas de seguridad y arranque** y **24 pruebas unitarias de servicios**, con seis casos para cada entidad: Cita, ExpedienteMedico, Mascota y Venta. Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
+La batería incluye **94 pruebas de seguridad y arranque**, **24 pruebas unitarias de servicios** y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS), con seis casos para cada entidad: Cita, ExpedienteMedico, Mascota y Venta. Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
 
 Desde la raíz del proyecto, en Linux o macOS:
 
@@ -122,7 +162,7 @@ En Windows PowerShell o en la terminal de VS Code:
 .\mvnw.cmd clean test
 ```
 
-La ejecución registrada el **30 de noviembre de 2026** terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**.
+La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas, para un total de **139**.
 
 | Métrica global JaCoCo | Cobertura |
 |---|---|
@@ -158,6 +198,9 @@ src/test/java/com/petsalud/backendpetsalud/
 │   ├── ConfiguracionJwtSecretTest.java Sin JWT_SECRET (o inválido) la aplicación no arranca
 │   └── AuditoriaSeguridadTest.java     Monitoreo: logins fallidos, 401 y 403 quedan en el log
 ├── controller/*SeguridadTest.java      Acceso por rol a Cita, ExpedienteMedico, Mascota y Venta (401 / 403 / permitido)
+├── documentacion/                      Semana 8: contrato OpenAPI y enlaces HATEOAS
+│   ├── OpenApiDocumentacionTest.java   /v3/api-docs público, JWT declarado, rutas y operaciones documentadas, exporta el JSON
+│   └── HateoasEnlacesTest.java         _links de las 6 entidades, colecciones HAL, 201 + Location y errores 400
 ├── service/                            Pruebas unitarias de servicios con Mockito (6 por entidad)
 │   ├── CitaServiceImplTest.java         Agendamiento, estado, referencias inexistentes y cancelación
 │   ├── ExpedienteMedicoServiceImplTest.java  Registro, consultas, historial, referencias y eliminación
@@ -211,13 +254,16 @@ Los datos de MySQL viven en el volumen `petsalud-db-data`: reconstruir la API no
 - Sesiones desactivadas (stateless) y CSRF deshabilitado: el token va en el header `Authorization`, que el navegador no envía solo.
 - Consultas parametrizadas (Spring Data JPA) contra inyección SQL.
 - Respuestas con `Content-Security-Policy`, `X-Content-Type-Options: nosniff` y `X-Frame-Options: DENY`.
+- Swagger UI y `/v3/api-docs` usan una cadena de seguridad propia: son públicos y con una CSP que solo permite recursos del mismo servidor; los endpoints documentados siguen exigiendo JWT.
 - Contenedor de la API con usuario sin privilegios; MySQL solo visible desde `127.0.0.1`.
 
 ## Estructura
 
 ```
 src/main/java/com/petsalud/backendpetsalud/
-├── controller/   Endpoints REST (cada uno con su @PreAuthorize)
+├── config/       OpenApiConfig: datos del contrato OpenAPI y esquema de seguridad JWT
+├── controller/   Endpoints REST (@PreAuthorize + anotaciones OpenAPI) y ManejadorGlobalErrores
+├── hateoas/      Ensambladores que agregan los enlaces HATEOAS a cada entidad
 ├── service/      Lógica de negocio
 ├── repository/   Acceso a datos (Spring Data JPA)
 ├── entity/       Entidades JPA y enum Rol
@@ -233,3 +279,4 @@ Dockerfile · docker-compose.yml · .env.example
 
 - `docs/GUIA_COMPLETA.md`: despliegue en Ubuntu, respaldos, ejecución sin Docker y guía de pruebas de los 44 endpoints.
 - `docs/PRUEBAS_SEGURIDAD.md`: configuración del entorno de pruebas, permisos probados por rol y hallazgos.
+- `docs/GUIA_OPENAPI_HATEOAS.md`: semana 8, cómo usar Swagger UI, exportar el contrato, importarlo en Postman y qué enlaces devuelve cada entidad.

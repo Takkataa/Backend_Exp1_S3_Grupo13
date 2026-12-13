@@ -19,6 +19,10 @@ public interface CitaService {
      */
     Optional<Cita> obtenerCitaPorId(Long id);
     /**
+     * Lista todas las citas registradas.
+     */
+    List<Cita> listarTodasLasCitas();
+    /**
      * Cambia el estado de una cita (Agendada, Cancelada, Completada).
      */
     Cita actualizarEstadoCita(Long id, String nuevoEstado);

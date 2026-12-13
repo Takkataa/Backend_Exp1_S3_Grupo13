@@ -30,6 +30,18 @@
 		<java.version>17</java.version>
 	</properties>
 	<dependencies>
+		<!-- OpenAPI (springdoc): genera /v3/api-docs y la interfaz Swagger UI a partir de las anotaciones -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>2.6.0</version>
+		</dependency>
+		<!-- HATEOAS: enlaces dinámicos (_links) en las respuestas JSON con EntityModel y CollectionModel -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-hateoas</artifactId>
+		</dependency>
+
 		<!-- Persistencia con JPA/Hibernate -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
