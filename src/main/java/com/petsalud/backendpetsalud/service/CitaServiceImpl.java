@@ -3,6 +3,7 @@ package com.petsalud.backendpetsalud.service;
 import com.petsalud.backendpetsalud.entity.Cita;
 import com.petsalud.backendpetsalud.entity.EstadoCita;
 import com.petsalud.backendpetsalud.entity.Mascota;
+import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.repository.CitaRepository;
 import com.petsalud.backendpetsalud.repository.MascotaRepository;
@@ -43,6 +44,10 @@ public class CitaServiceImpl implements CitaService {
 
         Usuario veterinario = usuarioRepository.findById(veterinarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Veterinario no encontrado"));
+
+        if (veterinario.getRol() != Rol.VETERINARIO) {
+            throw new IllegalArgumentException("El usuario indicado no es veterinario");
+        }
 
         // El veterinario no puede tener dos citas activas a la misma hora (una cancelada libera el horario).
         if (citaRepository.existsByVeterinarioIdAndFechaHoraAndEstadoNot(

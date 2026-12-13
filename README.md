@@ -29,7 +29,7 @@ Para ver una entrega anterior: `git checkout <commit>` (y `git checkout main` pa
 - **Reglas de negocio** (retroalimentación de la Sumativa 2): las citas se cancelan sin borrarse, los estados siguen transiciones válidas, no se agenda dos veces al mismo veterinario a la misma hora, los expedientes incompletos se rechazan y la venta es atómica.
 - Ejecución con **Docker Compose** (API + MySQL).
 - **Monitoreo de seguridad**: logins fallidos, accesos denegados (403) y solicitudes sin token (401) quedan en el log.
-- **151 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
+- **152 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
 
 ## Requisitos
 
@@ -161,7 +161,7 @@ Guía completa para probar y documentar (enlaces de cada entidad, checklist de S
 
 Las pruebas usan una base **H2 en memoria**, así que **no necesitan MySQL ni Docker**: solo Java 17+.
 
-La batería incluye **94 pruebas de seguridad y arranque**, **28 pruebas unitarias de servicios** (10 de Cita y 6 de ExpedienteMedico, Mascota y Venta), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica) y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
+La batería incluye **94 pruebas de seguridad y arranque**, **29 pruebas unitarias de servicios** (11 de Cita y 6 de ExpedienteMedico, Mascota y Venta), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica) y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
 
 Desde la raíz del proyecto, en Linux o macOS:
 
@@ -175,7 +175,7 @@ En Windows PowerShell o en la terminal de VS Code:
 .\mvnw.cmd clean test
 ```
 
-La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 12 pruebas de reglas de negocio, para un total de **151**.
+La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 13 pruebas de reglas de negocio, para un total de **152**.
 
 | Métrica global JaCoCo | Cobertura |
 |---|---|

@@ -124,6 +124,26 @@ class CitaServiceImplTest {
     }
 
     @Test
+    void debeRechazarUsuarioQueNoEsVeterinario() {
+        Usuario cliente = Usuario.builder()
+                .id(3L)
+                .rol(Rol.CLIENTE)
+                .build();
+
+        when(mascotaRepository.findById(1L))
+                .thenReturn(Optional.of(mascota));
+
+        when(usuarioRepository.findById(3L))
+                .thenReturn(Optional.of(cliente));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> citaService.agendarCita(
+                        1L, 3L, fecha, "Consulta"));
+
+        verify(citaRepository, never()).save(any());
+    }
+
+    @Test
     void debeRechazarActualizacionDeCitaInexistente() {
         when(citaRepository.findById(99L))
                 .thenReturn(Optional.empty());
