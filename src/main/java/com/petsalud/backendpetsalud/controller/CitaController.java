@@ -6,6 +6,7 @@ import com.petsalud.backendpetsalud.service.CitaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -68,13 +69,16 @@ public class CitaController {
      */
     @Operation(summary = "Agendar una cita",
             description = "Crea una cita en estado \"Agendada\". La respuesta incluye la cabecera Location con la URL "
-                    + "de la nueva cita. Roles: VETERINARIO, ADMIN o el CLIENTE dueño de la mascota.")
+                    + "de la nueva cita. El veterinario no puede tener dos citas activas a la misma hora. "
+                    + "Roles: VETERINARIO, ADMIN o el CLIENTE dueño de la mascota.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Cita creada"),
             @ApiResponse(responseCode = "400", description = "Fecha con formato inválido, o la mascota o el veterinario "
                     + "no existen (cuerpo application/problem+json)", content = @Content),
             @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
             @ApiResponse(responseCode = "403", description = "No es dueño de la mascota ni tiene un rol autorizado",
+                    content = @Content),
+            @ApiResponse(responseCode = "409", description = "El veterinario ya tiene una cita en ese horario",
                     content = @Content)
     })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN') or (hasRole('CLIENTE') and @authz.esDuenoMascota(#mascotaId))")
@@ -118,18 +122,23 @@ public class CitaController {
      * Seguridad: VETERINARIO/ADMIN.
      */
     @Operation(summary = "Cambiar el estado de una cita",
-            description = "Actualiza el estado (Agendada, Completada o Cancelada). Roles: VETERINARIO o ADMIN.")
+            description = "Cambia el estado de una cita Agendada a Completada o Cancelada. Completada y Cancelada son "
+                    + "estados finales. Roles: VETERINARIO o ADMIN.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Estado actualizado"),
+            @ApiResponse(responseCode = "400", description = "La cita no existe o el estado no es Agendada, Completada "
+                    + "ni Cancelada", content = @Content),
             @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
             @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content),
-            @ApiResponse(responseCode = "400", description = "La cita no existe", content = @Content)
+            @ApiResponse(responseCode = "409", description = "La cita ya está Completada o Cancelada", content = @Content)
     })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @PutMapping("/{id}/estado")
     public ResponseEntity<EntityModel<Cita>> actualizarEstadoCita(
             @Parameter(description = "Id de la cita", example = "10") @PathVariable Long id,
-            @Parameter(description = "Nuevo estado", example = "Completada") @RequestParam String estado) {
+            @Parameter(description = "Nuevo estado: Completada o Cancelada", example = "Completada",
+                    schema = @Schema(allowableValues = {"Agendada", "Completada", "Cancelada"}))
+            @RequestParam String estado) {
         Cita citaActualizada = citaService.actualizarEstadoCita(id, estado);
         return ResponseEntity.ok(assembler.toModel(citaActualizada));
     }
@@ -138,18 +147,22 @@ public class CitaController {
      * DELETE /api/citas/{id}
      * Seguridad: VETERINARIO/ADMIN.
      */
-    @Operation(summary = "Cancelar una cita", description = "Elimina la cita. Roles: VETERINARIO o ADMIN.")
+    @Operation(summary = "Cancelar una cita",
+            description = "La cita no se borra: queda con estado \"Cancelada\" para conservar el historial, y el horario "
+                    + "del veterinario se libera. La respuesta ya no trae los enlaces actualizar-estado ni cancelar. "
+                    + "Roles: VETERINARIO o ADMIN.")
     @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Cita cancelada"),
+            @ApiResponse(responseCode = "200", description = "Cita cancelada (se devuelve con estado Cancelada)"),
+            @ApiResponse(responseCode = "400", description = "La cita no existe", content = @Content),
             @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
-            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content)
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso", content = @Content),
+            @ApiResponse(responseCode = "409", description = "La cita ya estaba Completada o Cancelada", content = @Content)
     })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> cancelarCita(
+    public ResponseEntity<EntityModel<Cita>> cancelarCita(
             @Parameter(description = "Id de la cita", example = "10") @PathVariable Long id) {
-        citaService.cancelarCita(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(assembler.toModel(citaService.cancelarCita(id)));
     }
 
     /**

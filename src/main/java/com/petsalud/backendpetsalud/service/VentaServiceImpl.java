@@ -9,6 +9,7 @@ import com.petsalud.backendpetsalud.repository.VentaRepository;
 import com.petsalud.backendpetsalud.service.VentaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -17,6 +18,10 @@ import java.util.Optional;
 
 /**
  * Lógica de negocio de ventas: valida productos y stock, descuenta inventario y calcula el total.
+ *
+ * La venta es atómica: o se registra completa, o no cambia nada. Antes, si el segundo producto no tenía
+ * stock, el primero ya había quedado descontado. Ahora se valida todo antes de tocar el inventario y,
+ * además, @Transactional deshace cualquier cambio si algo falla a mitad de camino.
  */
 @Service
 public class VentaServiceImpl implements VentaService {
@@ -34,6 +39,7 @@ public class VentaServiceImpl implements VentaService {
     private ProductoRepository productoRepository;
 
     @Override
+    @Transactional
     public Venta realizarVenta(Long usuarioId, List<Long> productosIds) {
         // Se valida que el comprador exista.
         Usuario usuario = usuarioRepository.findById(usuarioId)
@@ -46,14 +52,17 @@ public class VentaServiceImpl implements VentaService {
             throw new IllegalArgumentException("Algunos productos no fueron encontrados");
         }
 
+        // 1) Se valida el stock de TODOS los productos antes de descontar cualquiera.
+        for (Producto producto : productos) {
+            if (producto.getStock() == null || producto.getStock() <= 0) {
+                throw new IllegalArgumentException("El producto " + producto.getNombre() + " no tiene stock disponible");
+            }
+        }
+
+        // 2) Recién ahora se descuenta el inventario y se calcula el total.
         // Acumulador del total. Se usa BigDecimal para no perder precisión en dinero.
         BigDecimal total = BigDecimal.ZERO;
         for (Producto producto : productos) {
-            // Se rechaza el producto sin stock.
-            if (producto.getStock() <= 0) {
-                throw new IllegalArgumentException("El producto " + producto.getNombre() + " no tiene stock disponible");
-            }
-            // Restar stock
             // Se descuenta una unidad del inventario por cada producto vendido.
             producto.setStock(producto.getStock() - 1);
             productoRepository.save(producto);

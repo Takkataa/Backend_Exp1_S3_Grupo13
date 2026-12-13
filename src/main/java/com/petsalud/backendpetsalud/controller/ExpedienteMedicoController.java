@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
@@ -68,11 +69,12 @@ public class ExpedienteMedicoController {
      * Seguridad: VETERINARIO/ADMIN.
      */
     @Operation(summary = "Agregar un registro clínico",
-            description = "Registra una consulta en el expediente de la mascota. La fecha la asigna el servidor. "
-                    + "Roles: VETERINARIO o ADMIN.")
+            description = "Registra una consulta en el expediente de la mascota. Descripción, diagnóstico y tratamiento "
+                    + "son obligatorios. La fecha la asigna el servidor. Roles: VETERINARIO o ADMIN.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Registro creado"),
-            @ApiResponse(responseCode = "400", description = "La mascota o el veterinario no existen", content = @Content),
+            @ApiResponse(responseCode = "400", description = "Faltan descripción, diagnóstico o tratamiento (lista en "
+                    + "\"errores\"), o la mascota o el veterinario no existen", content = @Content),
             @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
             @ApiResponse(responseCode = "403", description = "Los clientes no pueden escribir en el expediente",
                     content = @Content)
@@ -87,7 +89,7 @@ public class ExpedienteMedicoController {
                             {"descripcion": "Control anual y vacunación", "diagnostico": "Otitis externa leve",
                              "tratamiento": "Gotas óticas cada 12 horas por 7 días"}
                             """)))
-            @RequestBody ExpedienteMedico registro) {
+            @Valid @RequestBody ExpedienteMedico registro) {
         ExpedienteMedico nuevoRegistro = expedienteMedicoService.agregarRegistro(mascotaId, veterinarioId, registro);
         EntityModel<ExpedienteMedico> model = assembler.toModel(nuevoRegistro);
         return ResponseEntity.created(model.getRequiredLink(IanaLinkRelations.SELF).toUri()).body(model);

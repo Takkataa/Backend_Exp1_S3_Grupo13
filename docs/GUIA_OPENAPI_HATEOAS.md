@@ -14,7 +14,7 @@ Esta guía explica qué se implementó en el código y cómo probarlo para las e
 | 6 ensambladores `*ModelAssembler` | `hateoas/` | Agregan los enlaces de Mascota, Cita, Expediente, Producto, Venta y Recompensa |
 | Endpoints nuevos | `GET /api/citas`, `GET /api/expedientes`, `GET /api/mascotas` | Rutas básicas que pide el enunciado (listar todas) |
 | `POST` → **201 Created** + cabecera `Location` | 6 controladores | Respuesta REST estándar al crear un recurso |
-| `ManejadorGlobalErrores` | `controller/` | Los errores de datos responden **400** con `application/problem+json`, en lugar de 500 |
+| `ManejadorGlobalErrores` | `controller/` | Los errores de datos responden **400** y los conflictos **409**, con `application/problem+json`, en lugar de 500 |
 | `@JsonIgnore` en relaciones inversas | `Usuario`, `Mascota` | Evita el JSON recursivo (usuario → mascotas → usuario…); esas relaciones ahora se recorren con enlaces |
 | Cadena de seguridad para la documentación | `SecurityConfig` | `/swagger-ui/**` y `/v3/api-docs/**` son públicos y tienen una CSP compatible con Swagger UI. El resto de la API sigue igual |
 
@@ -41,7 +41,7 @@ Orden sugerido para tener datos: crear un producto, una mascota, una cita, un ex
 | Entidad | Probar | Enlaces que deben aparecer en `_links` |
 |---|---|---|
 | **Mascota** | `POST /api/mascotas/propietario/{id}` y `GET /api/mascotas/{id}` | `self`, `mascotas`, `propietario`, `mascotas-propietario`, `citas`, `expedientes`, `agendar-cita` |
-| **Cita** | `POST /api/citas` (201 + Location), `GET /api/citas`, `GET /api/citas/{id}` | `self`, `citas`, `mascota`, `expedientes`, `citas-mascota`, `agenda-veterinario`, `actualizar-estado`, `cancelar` |
+| **Cita** | `POST /api/citas` (201 + Location), `GET /api/citas`, `GET /api/citas/{id}` | `self`, `citas`, `mascota`, `expedientes`, `citas-mascota`, `agenda-veterinario` y, **solo si está Agendada**, `actualizar-estado` y `cancelar` |
 | **Expediente** | `POST /api/expedientes`, `GET /api/expedientes`, `GET /api/expedientes/{id}` | `self`, `expedientes`, `mascota`, `historial-mascota`, `citas-mascota` |
 | **Producto** | `POST /api/productos`, `GET /api/productos/{id}` | `self`, `productos`, `actualizar-producto`, `misma-categoria` |
 | **Venta** | `POST /api/ventas?usuarioId=` con `[idProducto]`, `GET /api/ventas` (admin) | `self`, `cliente`, `ventas-cliente`, `recompensas-cliente`, un `productos` por cada producto vendido |
@@ -58,6 +58,14 @@ Además:
 - `POST /api/citas` con `mascotaId=999999` responde **400** con `"detail": "Mascota no encontrada"`.
 - `POST /api/citas` con `fechaHora=15-12-2026` responde **400** con el título `"Fecha inválida"`.
 - Sin token: **401**. Con un rol sin permiso: **403**.
+
+**Reglas de negocio (retroalimentación de la Sumativa 2):**
+
+- `DELETE /api/citas/{id}` responde **200** con la cita en estado `Cancelada`; la cita no se borra y su respuesta ya no trae `cancelar` ni `actualizar-estado`. Es un buen ejemplo de HATEOAS: el estado decide qué acciones se ofrecen.
+- Cancelar otra vez la misma cita, o cancelar una `Completada`, responde **409**.
+- `PUT /api/citas/{id}/estado?estado=Terminada` responde **400** con los estados permitidos.
+- Agendar al mismo veterinario a la misma fecha y hora responde **409**. Si la primera cita se cancela, el horario queda libre.
+- `POST /api/expedientes` con `"diagnostico": ""` responde **400** con `"errores": {"diagnostico": "El diagnóstico es obligatorio"}`.
 
 ## 4. Relación con las guías de aprendizaje (semanas 7 y 8)
 
@@ -100,5 +108,5 @@ curl -s http://localhost:8080/v3/api-docs -o petsalud-openapi.json
 |---|---|
 | 1. Diseño de endpoints | Swagger UI con los grupos desplegados; el detalle de `POST /api/citas` con sus parámetros, ejemplos y respuestas 201/400/401/403 |
 | 2. Configuración del entorno | `pom.xml` con springdoc y HATEOAS; árbol de carpetas mostrando `config/` y `hateoas/` |
-| 3. HATEOAS | Respuesta JSON de `GET /api/citas/{id}` con `_links`; código de `CitaModelAssembler` (uso de `EntityModel` y `linkTo(methodOn(...))`) |
+| 3. HATEOAS | Respuesta JSON de `GET /api/citas/{id}` con `_links`, y la misma cita después de cancelarla (sin `cancelar` ni `actualizar-estado`); código de `CitaModelAssembler` (uso de `EntityModel` y `linkTo(methodOn(...))`) |
 | Evidencia de ejecución | `/v3/api-docs` en el navegador; la colección importada en Postman; consola con las pruebas en verde |
