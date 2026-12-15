@@ -15,8 +15,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Envía recordatorios de las citas de un día. Lo ejecuta todos los días RecordatorioProgramado
- * y también se puede lanzar a mano desde POST /api/recordatorios/enviar.
+ * Envía recordatorios de las citas de un día. RecordatorioProgramado lo ejecuta todos los días y un
+ * ADMIN también puede lanzarlo manualmente desde POST /api/recordatorios/enviar.
  */
 @Service
 public class RecordatorioServiceImpl implements RecordatorioService {

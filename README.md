@@ -31,7 +31,7 @@ Para ver una entrega anterior: `git checkout <commit>` (y `git checkout main` pa
 - **Funciones del caso PetSalud** (Evaluación Final): cada compra suma puntos automáticamente, el stock bajo genera pedidos a proveedor, hay un reporte de productos más vendidos y los recordatorios de citas se envían solos cada día.
 - Ejecución con **Docker Compose** (API + MySQL).
 - **Monitoreo de seguridad**: logins fallidos, accesos denegados (403) y solicitudes sin token (401) quedan en el log.
-- **168 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, funciones del caso, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
+- **170 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, funciones del caso, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
 
 ## Requisitos
 
@@ -166,7 +166,7 @@ Guía completa para probar y documentar (enlaces de cada entidad, checklist de S
 
 Las pruebas usan una base **H2 en memoria**, así que **no necesitan MySQL ni Docker**: solo Java 17+.
 
-La batería incluye **94 pruebas de seguridad y arranque**, **39 pruebas unitarias de servicios** (11 de Cita; 7 de Venta; 6 de ExpedienteMedico y Mascota; 5 de inventario; 2 de fidelización y 2 de recordatorios), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica), **6 pruebas de las funciones del caso** a través de la API y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
+La batería incluye **94 pruebas de seguridad y arranque**, **41 pruebas unitarias de servicios** (11 de Cita; 9 de Venta; 6 de ExpedienteMedico y Mascota; 5 de inventario; 2 de fidelización y 2 de recordatorios), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica), **6 pruebas de las funciones del caso** a través de la API y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
 
 Desde la raíz del proyecto, en Linux o macOS:
 
@@ -180,7 +180,7 @@ En Windows PowerShell o en la terminal de VS Code:
 .\mvnw.cmd clean test
 ```
 
-La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 13 pruebas de reglas de negocio (152). Para la Evaluación Final se agregaron 16 pruebas de las funciones del caso, para un total de **168**.
+La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 13 pruebas de reglas de negocio (152). Para la Evaluación Final se agregaron 16 pruebas de las funciones del caso y 2 de ventas con unidades repetidas, para un total de **170**.
 
 | Métrica global JaCoCo | Cobertura |
 |---|---|
@@ -293,6 +293,19 @@ docker compose logs -f app | grep --line-buffered SEGURIDAD   # en vivo
 
 Los datos de MySQL viven en el volumen `petsalud-db-data`: reconstruir la API no los borra.
 
+### Datos de demostración
+
+Para partir con una base limpia y datos ordenados (sin registros de pruebas anteriores):
+
+```bash
+docker compose down -v                  # borra la base de datos
+docker compose up -d --build            # la crea vacía; DataInitializer crea el ADMIN
+docker compose logs -f app              # espera "Started BackendpetsaludApplication" y sal con Ctrl+C
+python3 scripts/cargar_datos_demo.py    # carga los datos a través de la API
+```
+
+El script crea 2 veterinarios, 2 clientes (`carla@mail.cl` y `diego@mail.cl`), 3 mascotas, 5 productos, 3 citas (una para mañana, que recibe el recordatorio) y un registro de expediente médico. No crea ventas, puntos, pedidos a proveedor ni notificaciones: esas funciones se generan durante la demostración. La contraseña de los usuarios de demostración es `Demo2026!` (se cambia con la variable `DEMO_PASSWORD`); el script solo se ejecuta sobre una base recién creada.
+
 ## Seguridad en resumen
 
 - JWT firmado (HMAC-SHA) con expiración de 1 hora; el secreto sale **solo** de la variable `JWT_SECRET`: no hay clave de respaldo en el código y, si falta, la API no arranca.
@@ -319,6 +332,7 @@ src/main/java/com/petsalud/backendpetsalud/
                   UsuarioDetails, AuthorizationService, DataInitializer
 src/test/          Pruebas JUnit (ver sección "Pruebas automáticas")
 docs/             Guía completa, pruebas de seguridad y colección de Postman
+scripts/          cargar_datos_demo.py (datos de demostración ordenados)
 Dockerfile · docker-compose.yml · .env.example
 ```
 

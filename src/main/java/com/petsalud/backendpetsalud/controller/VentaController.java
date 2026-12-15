@@ -43,15 +43,15 @@ public class VentaController {
 
     /**
      * POST /api/ventas?usuarioId=...
-     * El cuerpo es la lista de ids de productos a comprar.
+     * El cuerpo es la lista de ids de productos a comprar; cada id equivale a una unidad.
      * Seguridad: VETERINARIO/ADMIN, o el propio cliente comprando para sí mismo.
      */
     @Operation(summary = "Registrar una venta",
-            description = "Registra la compra de los productos indicados (lista de ids). Descuenta 1 unidad de stock por "
-                    + "producto y calcula el total. Roles: VETERINARIO, ADMIN o el propio CLIENTE (solo a su nombre).")
+            description = "Registra la compra de los productos indicados (lista de ids). Cada id equivale a una unidad: "
+                    + "[3, 3] compra dos unidades del producto 3. Descuenta el stock y calcula el total. Roles: VETERINARIO, ADMIN o el propio CLIENTE (solo a su nombre).")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Venta registrada"),
-            @ApiResponse(responseCode = "400", description = "El cliente o algún producto no existe, o no hay stock",
+            @ApiResponse(responseCode = "400", description = "El cliente o algún producto no existe, la lista está vacía o no hay stock suficiente",
                     content = @Content),
             @ApiResponse(responseCode = "401", description = "Sin token o token inválido", content = @Content),
             @ApiResponse(responseCode = "403", description = "Intenta comprar a nombre de otra persona", content = @Content)
@@ -60,8 +60,10 @@ public class VentaController {
     @PostMapping
     public ResponseEntity<EntityModel<Venta>> realizarVenta(
             @Parameter(description = "Id del cliente que compra", example = "3") @RequestParam Long usuarioId,
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Ids de los productos comprados",
-                    content = @Content(examples = @ExampleObject(name = "Dos productos", value = "[1, 2]")))
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Ids de los productos comprados (un id por unidad)",
+                    content = @Content(examples = {
+                            @ExampleObject(name = "Dos productos", value = "[1, 2]"),
+                            @ExampleObject(name = "Dos unidades del mismo producto", value = "[3, 3]")}))
             @RequestBody List<Long> productosIds) {
         Venta nuevaVenta = ventaService.realizarVenta(usuarioId, productosIds);
         EntityModel<Venta> model = assembler.toModel(nuevaVenta);

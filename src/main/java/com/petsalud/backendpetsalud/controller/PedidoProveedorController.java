@@ -24,7 +24,7 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 /**
  * Endpoints REST de los pedidos de reposición a proveedor (/api/pedidos-proveedor).
- * Los pedidos se generan solos al vender (ver InventarioService); aquí se consultan y se registra su recepción.
+ * Los pedidos se generan automáticamente al vender (ver InventarioService); este controlador permite consultarlos y registrar su recepción.
  */
 @Tag(name = "Pedidos a proveedor")
 @RestController

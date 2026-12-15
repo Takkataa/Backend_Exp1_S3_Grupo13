@@ -21,7 +21,7 @@ public class ProductoServiceImpl implements ProductoService {
 
     @Override
     public Producto agregarProducto(Producto producto) {
-        // Verificar si el producto ya existe
+        // El servicio comprueba si ya existe un producto con ese nombre.
         // Se evita registrar dos productos con el mismo nombre.
         Optional<Producto> productoExistente = productoRepository.findByNombre(producto.getNombre());
         if (productoExistente.isPresent()) {

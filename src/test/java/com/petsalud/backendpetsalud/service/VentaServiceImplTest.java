@@ -135,6 +135,50 @@ class VentaServiceImplTest {
     }
 
     @Test
+    void debeVenderVariasUnidadesDelMismoProducto() {
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(cliente));
+
+        when(productoRepository.findAllById(List.of(2L)))
+                .thenReturn(List.of(producto2));
+
+        when(ventaRepository.save(any(Venta.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Venta resultado =
+                ventaService.realizarVenta(
+                        1L, List.of(2L, 2L));
+
+        // Dos unidades de 5000: el stock baja de 5 a 3 y la venta registra ambas unidades.
+        assertEquals(3, producto2.getStock());
+        assertEquals(0, new BigDecimal("10000")
+                .compareTo(resultado.getTotal()));
+        assertEquals(2, resultado.getProductos().size());
+
+        verify(productoRepository, times(1)).save(producto2);
+    }
+
+    @Test
+    void debeRechazarSiNoHayUnidadesSuficientes() {
+        producto2.setStock(1);
+
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(cliente));
+
+        when(productoRepository.findAllById(List.of(2L)))
+                .thenReturn(List.of(producto2));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> ventaService.realizarVenta(
+                        1L, List.of(2L, 2L)));
+
+        // La venta no se registra y el stock queda intacto.
+        assertEquals(1, producto2.getStock());
+        verify(ventaRepository, never()).save(any());
+        verify(productoRepository, never()).save(any());
+    }
+
+    @Test
     void debeRechazarProductoSinStock() {
         producto1.setStock(0);
 

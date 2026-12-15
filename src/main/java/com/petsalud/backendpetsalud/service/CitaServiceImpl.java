@@ -38,7 +38,7 @@ public class CitaServiceImpl implements CitaService {
     @Override
     @Transactional
     public Cita agendarCita(Long mascotaId, Long veterinarioId, LocalDateTime fechaHora, String motivo) {
-        // Se validan que la mascota y el veterinario existan; si no, se lanza IllegalArgumentException.
+        // Se valida que la mascota y el veterinario existan; si no, se lanza IllegalArgumentException.
         Mascota mascota = mascotaRepository.findById(mascotaId)
                 .orElseThrow(() -> new IllegalArgumentException("Mascota no encontrada"));
 
@@ -90,8 +90,8 @@ public class CitaServiceImpl implements CitaService {
     @Override
     @Transactional
     public Cita cancelarCita(Long id) {
-        // Antes se borraba la cita (deleteById) y se perdía el historial.
-        // Ahora se conserva con estado "Cancelada" y se libera el horario del veterinario.
+        // La cita no se elimina de la base de datos, así se conserva el historial de la mascota.
+        // El servicio la marca como "Cancelada", lo que además libera el horario del veterinario.
         Cita cita = citaRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Cita no encontrada"));
         return cambiarEstado(cita, EstadoCita.CANCELADA);

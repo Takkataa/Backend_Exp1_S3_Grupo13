@@ -49,7 +49,7 @@ public class AuthorizationService {
                 .orElse(false);
     }
 
-    /** La notificacion pertenece al usuario autenticado. */
+    /** La notificación pertenece al usuario autenticado. */
     public boolean esDuenoNotificacion(Long notificacionId) {
         String email = emailActual();
         if (email == null || notificacionId == null) return false;
