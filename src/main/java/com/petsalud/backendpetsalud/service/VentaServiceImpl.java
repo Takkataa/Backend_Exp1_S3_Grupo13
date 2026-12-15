@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -64,7 +65,7 @@ public class VentaServiceImpl implements VentaService {
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
 
         // Una venta sin productos, o con un id nulo, no tiene sentido y se rechaza con 400.
-        if (productosIds == null || productosIds.isEmpty() || productosIds.contains(null)) {
+        if (productosIds == null || productosIds.isEmpty() || productosIds.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("La venta debe incluir al menos un producto válido");
         }
 
