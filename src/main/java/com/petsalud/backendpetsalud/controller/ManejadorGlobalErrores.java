@@ -18,8 +18,8 @@ import java.util.TreeMap;
 /**
  * Traduce los errores de negocio a respuestas HTTP coherentes con el contrato OpenAPI.
  *
- * Antes, una IllegalArgumentException del servicio (email repetido, mascota inexistente, producto sin stock)
- * llegaba al cliente como 500 "error interno". Ahora responde 400 con un cuerpo estándar RFC 7807
+ * Una IllegalArgumentException del servicio (email repetido, mascota inexistente, producto sin stock)
+ * se responde con 400 en lugar de un 500 "error interno", con un cuerpo estándar RFC 7807
  * (application/problem+json): {"type", "title", "status", "detail", "instance"}.
  *
  * Además:

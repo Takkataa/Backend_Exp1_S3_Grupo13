@@ -39,12 +39,12 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Sin contraseña configurada no se crea nada (evita dejar un ADMIN con clave conocida)
+        // Sin contraseña configurada no se crea ningún usuario, lo que evita dejar un ADMIN con una clave conocida.
         if (adminPassword == null || adminPassword.isBlank()) {
             log.info("ADMIN_PASSWORD no definido: no se crea administrador inicial.");
             return;
         }
-        // Si ya existe, no se toca (así no se pisan cambios hechos después)
+        // Si el ADMIN ya existe, no se modifica, para no sobrescribir cambios posteriores.
         if (usuarioRepository.findByEmail(adminEmail).isPresent()) {
             return;
         }

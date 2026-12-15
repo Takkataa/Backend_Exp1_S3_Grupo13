@@ -49,7 +49,7 @@ public class Mascota {
     private String sexo;
 
     // Relaciones
-    // Dueño de la mascota (N a 1). Se usa para verificar que un cliente solo accede a SUS mascotas.
+    // Dueño de la mascota (N a 1). Se usa para verificar que un cliente solo accede a sus propias mascotas.
     @ManyToOne
     @JoinColumn(name = "usuario_id")
     @Schema(description = "Dueño de la mascota; se asigna con el propietarioId de la ruta", accessMode = Schema.AccessMode.READ_ONLY)

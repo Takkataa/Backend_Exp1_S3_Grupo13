@@ -24,8 +24,8 @@ public class JwtUtil {
 
     public JwtUtil(@Value("${jwt.secret}") String secretBase64,
                    @Value("${jwt.expiration-ms}") long expirationMs) {
-        // Sin clave no se arranca: es preferible que la aplicación falle a que firme tokens
-        // con una clave conocida (antes había un valor de respaldo en application.properties).
+        // Sin clave la aplicación no arranca: es preferible que falle a que firme tokens con una
+        // clave conocida. Por eso application.properties no define un valor de respaldo.
         if (secretBase64 == null || secretBase64.isBlank()) {
             throw new IllegalStateException(
                     "Falta la variable de entorno JWT_SECRET. Genere una clave con 'openssl rand -base64 64' "
@@ -59,7 +59,7 @@ public class JwtUtil {
         return parseClaims(token).getSubject();
     }
 
-    /** Un token es valido si su firma es correcta, no ha expirado y pertenece al usuario. */
+    /** Un token es válido si su firma es correcta, no ha expirado y pertenece al usuario. */
     public boolean validateToken(String token, UserDetails userDetails) {
         try {
             Claims claims = parseClaims(token);

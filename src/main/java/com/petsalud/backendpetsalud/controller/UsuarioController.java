@@ -30,7 +30,7 @@ public class UsuarioController {
     @Autowired
     private UsuarioService usuarioService;
 
-    // Solo el gerente (ADMIN) puede crear cuentas de empleados (VETERINARIO) u otros ADMIN
+    // Solo el gerente (ADMIN) puede crear cuentas de empleados (VETERINARIO) u otros ADMIN.
     @Operation(summary = "Crear una cuenta interna",
             description = "Crea cuentas de VETERINARIO o ADMIN. Rol: ADMIN.")
     @ApiResponses({

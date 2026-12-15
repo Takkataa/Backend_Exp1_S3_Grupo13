@@ -75,13 +75,13 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         // Filtro propio que lee y valida el token JWT.
         JwtAuthenticationFilter jwtFilter = new JwtAuthenticationFilter(jwtUtil, usuarioDetailsService);
-        // Respuestas estándar de Spring para 401 y 403 (las mismas que se usaban antes).
+        // Respuestas estándar de Spring Security para 401 y 403.
         HttpStatusEntryPoint respuesta401 = new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED);
         AccessDeniedHandlerImpl respuesta403 = new AccessDeniedHandlerImpl();
 
         http
                 // API stateless: el token viaja en el header Authorization (no en cookies),
-                // por lo que el navegador no lo adjunta automaticamente y no hay riesgo CSRF.
+                // por lo que el navegador no lo adjunta automáticamente y no hay riesgo CSRF.
                 .csrf(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(auth -> auth
                         // Rutas públicas: registro y login. Todo lo demás exige autenticación.
@@ -98,7 +98,7 @@ public class SecurityConfig {
                 // Se desactivan Basic Auth y formulario: la única vía de autenticación es el JWT.
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
-                // Sin token o token invalido -> 401; rol insuficiente -> 403.
+                // Sin token o con token inválido responde 401; con rol insuficiente, 403.
                 // Antes de responder, cada caso queda registrado en el log (monitoreo de seguridad).
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((request, response, authException) -> {
@@ -110,7 +110,7 @@ public class SecurityConfig {
                             respuesta403.handle(request, response, accessDeniedException);
                         })
                 )
-                // Cabeceras para mitigar XSS / clickjacking en las respuestas de la API
+                // Cabeceras que mitigan ataques XSS y clickjacking en las respuestas de la API.
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp
                                 .policyDirectives("default-src 'none'; frame-ancestors 'none'"))
