@@ -78,6 +78,8 @@ public class OpenApiConfig {
                         new Tag().name("Productos").description("Catálogo e inventario de productos"),
                         new Tag().name("Ventas").description("Registro de ventas y productos asociados"),
                         new Tag().name("Recompensas").description("Puntos de fidelización de los clientes"),
-                        new Tag().name("Notificaciones").description("Recordatorios y avisos a los usuarios")));
+                        new Tag().name("Notificaciones").description("Recordatorios y avisos a los usuarios"),
+                        new Tag().name("Pedidos a proveedor").description("Reposición automática cuando el stock baja del umbral"),
+                        new Tag().name("Reportes").description("Productos más vendidos y tendencias de compra")));
     }
 }

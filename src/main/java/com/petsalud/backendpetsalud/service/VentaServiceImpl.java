@@ -22,6 +22,10 @@ import java.util.Optional;
  * La venta es atómica: o se registra completa, o no cambia nada. Antes, si el segundo producto no tenía
  * stock, el primero ya había quedado descontado. Ahora se valida todo antes de tocar el inventario y,
  * además, @Transactional deshace cualquier cambio si algo falla a mitad de camino.
+ *
+ * Al registrar la venta también se otorgan los puntos de fidelización (FidelizacionService) y se revisa
+ * el stock de cada producto para generar pedidos a proveedor cuando baja del umbral (InventarioService).
+ * Todo ocurre dentro de la misma transacción.
  */
 @Service
 public class VentaServiceImpl implements VentaService {
@@ -37,6 +41,14 @@ public class VentaServiceImpl implements VentaService {
     // Repositorio de productos (stock y precios).
     @Autowired
     private ProductoRepository productoRepository;
+
+    // Puntos automáticos por compra.
+    @Autowired
+    private FidelizacionService fidelizacionService;
+
+    // Pedidos a proveedor cuando el stock baja del umbral.
+    @Autowired
+    private InventarioService inventarioService;
 
     @Override
     @Transactional
@@ -66,6 +78,7 @@ public class VentaServiceImpl implements VentaService {
             // Se descuenta una unidad del inventario por cada producto vendido.
             producto.setStock(producto.getStock() - 1);
             productoRepository.save(producto);
+            inventarioService.revisarStock(producto);
 
             total = total.add(producto.getPrecio());
         }
@@ -78,7 +91,9 @@ public class VentaServiceImpl implements VentaService {
                 .fecha(LocalDateTime.now())
                 .build();
 
-        return ventaRepository.save(venta);
+        Venta guardada = ventaRepository.save(venta);
+        fidelizacionService.otorgarPuntosPorCompra(guardada);
+        return guardada;
     }
 
     @Override

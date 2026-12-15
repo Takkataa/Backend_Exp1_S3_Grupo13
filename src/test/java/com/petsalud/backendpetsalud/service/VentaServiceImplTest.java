@@ -30,6 +30,12 @@ class VentaServiceImplTest {
     @Mock
     private ProductoRepository productoRepository;
 
+    @Mock
+    private FidelizacionService fidelizacionService;
+
+    @Mock
+    private InventarioService inventarioService;
+
     @InjectMocks
     private VentaServiceImpl ventaService;
 
@@ -106,6 +112,26 @@ class VentaServiceImplTest {
 
         verify(productoRepository).save(producto1);
         verify(productoRepository).save(producto2);
+    }
+
+    @Test
+    void debeOtorgarPuntosYRevisarStockAlVender() {
+        when(usuarioRepository.findById(1L))
+                .thenReturn(Optional.of(cliente));
+
+        when(productoRepository.findAllById(List.of(1L, 2L)))
+                .thenReturn(List.of(producto1, producto2));
+
+        when(ventaRepository.save(any(Venta.class)))
+                .thenAnswer(i -> i.getArgument(0));
+
+        Venta resultado =
+                ventaService.realizarVenta(
+                        1L, List.of(1L, 2L));
+
+        verify(fidelizacionService).otorgarPuntosPorCompra(resultado);
+        verify(inventarioService).revisarStock(producto1);
+        verify(inventarioService).revisarStock(producto2);
     }
 
     @Test
