@@ -104,8 +104,8 @@ class AutenticacionTest extends SeguridadTestBase {
     @Test
     @DisplayName("Registro con un email ya usado responde 400 con un mensaje claro (RFC 7807)")
     void registro_emailDuplicado_esRechazado() throws Exception {
-        // Corregido en S8: antes la IllegalArgumentException terminaba en un 500. Ahora ManejadorGlobalErrores
-        // la convierte en 400 con un cuerpo application/problem+json.
+        // ManejadorGlobalErrores convierte la IllegalArgumentException del email repetido en una
+        // respuesta 400 con cuerpo application/problem+json, en lugar de un 500.
         post("/api/usuarios/registro", null, """
                 {"email": "cliente@test.cl", "password": "OtraClave1!", "nombre": "Copia"}
                 """)

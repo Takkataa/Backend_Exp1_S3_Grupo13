@@ -33,7 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
 
-        // Paso 1: leer el header Authorization (formato esperado: "Bearer <token>").
+        // Paso 1: el filtro lee el header Authorization (formato esperado: "Bearer <token>").
         String header = request.getHeader("Authorization");
 
         if (header != null && header.startsWith("Bearer ")
@@ -41,12 +41,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // Se quita el prefijo "Bearer " (7 caracteres) para quedarse solo con el token.
             String token = header.substring(7);
             try {
-                // Paso 2: extraer el email del token (esto también verifica la firma y la expiración).
+                // Paso 2: obtiene el email del token, lo que también verifica la firma y la expiración.
                 String email = jwtUtil.extractUsername(token);
-                // Paso 3: cargar al usuario desde la base de datos (así se detectan usuarios eliminados).
+                // Paso 3: carga al usuario desde la base de datos, así detecta usuarios eliminados.
                 UserDetails userDetails = usuarioDetailsService.loadUserByUsername(email);
 
-                // Paso 4: si el token es válido, se registra al usuario como autenticado con sus roles.
+                // Paso 4: si el token es válido, registra al usuario como autenticado con sus roles.
                 if (jwtUtil.validateToken(token, userDetails)) {
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             userDetails, null, userDetails.getAuthorities());
@@ -54,8 +54,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 }
             } catch (JwtException | IllegalArgumentException | UsernameNotFoundException e) {
-                // Token invalido, expirado o usuario inexistente: no se autentica.
-                // La solicitud continua sin autenticacion y sera rechazada con 401.
+                // Token inválido, expirado o de un usuario inexistente: el filtro no autentica la solicitud.
+                // La solicitud continúa sin autenticación y Spring Security la rechaza con 401.
                 SecurityContextHolder.clearContext();
             }
         }

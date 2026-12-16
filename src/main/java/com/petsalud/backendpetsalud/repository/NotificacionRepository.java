@@ -19,4 +19,9 @@ public interface NotificacionRepository extends JpaRepository<Notificacion, Long
      * Solo las notificaciones no leídas de un usuario.
      */
     List<Notificacion> findByLeidaFalseAndUsuarioId(Long usuarioId);
+
+    /**
+     * true si el usuario ya recibió una notificación con ese mismo texto (evita recordatorios repetidos).
+     */
+    boolean existsByUsuarioIdAndMensaje(Long usuarioId, String mensaje);
 }

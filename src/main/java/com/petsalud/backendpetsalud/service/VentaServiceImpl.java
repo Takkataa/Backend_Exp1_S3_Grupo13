@@ -6,22 +6,33 @@ import com.petsalud.backendpetsalud.entity.Venta;
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.repository.VentaRepository;
-import com.petsalud.backendpetsalud.service.VentaService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Lógica de negocio de ventas: valida productos y stock, descuenta inventario y calcula el total.
  *
- * La venta es atómica: o se registra completa, o no cambia nada. Antes, si el segundo producto no tenía
- * stock, el primero ya había quedado descontado. Ahora se valida todo antes de tocar el inventario y,
- * además, @Transactional deshace cualquier cambio si algo falla a mitad de camino.
+ * Cada id de la lista recibida equivale a una unidad, por lo que [3, 3] vende dos unidades del producto 3.
+ *
+ * La venta es atómica: o se registra completa, o no cambia nada. El servicio valida el stock de todos los
+ * productos antes de modificar el inventario y, además, @Transactional deshace cualquier cambio si algo
+ * falla a mitad de camino.
+ *
+ * Al registrar la venta también se otorgan los puntos de fidelización (FidelizacionService) y se revisa
+ * el stock de cada producto para generar pedidos a proveedor cuando baja del umbral (InventarioService).
+ * Todo ocurre dentro de la misma transacción.
  */
 @Service
 public class VentaServiceImpl implements VentaService {
@@ -38,47 +49,85 @@ public class VentaServiceImpl implements VentaService {
     @Autowired
     private ProductoRepository productoRepository;
 
+    // Puntos automáticos por compra.
+    @Autowired
+    private FidelizacionService fidelizacionService;
+
+    // Pedidos a proveedor cuando el stock baja del umbral.
+    @Autowired
+    private InventarioService inventarioService;
+
     @Override
     @Transactional
     public Venta realizarVenta(Long usuarioId, List<Long> productosIds) {
-        // Se valida que el comprador exista.
+        // El servicio comprueba primero que el comprador exista.
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
 
-        // Se cargan los productos; si falta alguno se rechaza la venta.
-        List<Producto> productos = productoRepository.findAllById(productosIds);
+        // Una venta sin productos, o con un id nulo, no tiene sentido y se rechaza con 400.
+        if (productosIds == null || productosIds.isEmpty() || productosIds.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("La venta debe incluir al menos un producto válido");
+        }
 
-        if (productos.size() != productosIds.size()) {
+        // Cada id de la lista representa una unidad: [3, 3] equivale a dos unidades del producto 3.
+        // El conteo conserva el orden de llegada para que la venta liste los productos tal como se pidieron.
+        Map<Long, Long> unidadesPorProducto = productosIds.stream()
+                .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));
+
+        // La base de datos se consulta una sola vez por producto distinto. Si alguno no existe, la venta se rechaza.
+        List<Long> idsDistintos = List.copyOf(unidadesPorProducto.keySet());
+        Map<Long, Producto> productosPorId = productoRepository.findAllById(idsDistintos).stream()
+                .collect(Collectors.toMap(Producto::getId, Function.identity()));
+
+        if (productosPorId.size() != idsDistintos.size()) {
             throw new IllegalArgumentException("Algunos productos no fueron encontrados");
         }
 
-        // 1) Se valida el stock de TODOS los productos antes de descontar cualquiera.
-        for (Producto producto : productos) {
-            if (producto.getStock() == null || producto.getStock() <= 0) {
+        // 1) Antes de modificar el inventario, el servicio verifica que cada producto tenga stock
+        //    suficiente para todas las unidades pedidas.
+        for (Map.Entry<Long, Long> pedido : unidadesPorProducto.entrySet()) {
+            Producto producto = productosPorId.get(pedido.getKey());
+            int disponible = producto.getStock() == null ? 0 : producto.getStock();
+            if (disponible <= 0) {
                 throw new IllegalArgumentException("El producto " + producto.getNombre() + " no tiene stock disponible");
+            }
+            if (disponible < pedido.getValue()) {
+                throw new IllegalArgumentException("El producto " + producto.getNombre() + " no tiene stock suficiente"
+                        + " (disponible: " + disponible + ", solicitado: " + pedido.getValue() + ")");
             }
         }
 
-        // 2) Recién ahora se descuenta el inventario y se calcula el total.
-        // Acumulador del total. Se usa BigDecimal para no perder precisión en dinero.
-        BigDecimal total = BigDecimal.ZERO;
-        for (Producto producto : productos) {
-            // Se descuenta una unidad del inventario por cada producto vendido.
-            producto.setStock(producto.getStock() - 1);
+        // 2) Con todo validado, descuenta las unidades vendidas de cada producto y revisa si el stock
+        //    quedó bajo el umbral, en cuyo caso InventarioService genera el pedido a proveedor.
+        for (Map.Entry<Long, Long> pedido : unidadesPorProducto.entrySet()) {
+            Producto producto = productosPorId.get(pedido.getKey());
+            producto.setStock(producto.getStock() - pedido.getValue().intValue());
             productoRepository.save(producto);
+            inventarioService.revisarStock(producto);
+        }
 
+        // La venta guarda una fila por unidad, de modo que el total y el reporte de más vendidos
+        // cuentan correctamente las unidades repetidas. BigDecimal evita errores de redondeo en dinero.
+        List<Producto> productosVendidos = new ArrayList<>();
+        BigDecimal total = BigDecimal.ZERO;
+        for (Long id : productosIds) {
+            Producto producto = productosPorId.get(id);
+            productosVendidos.add(producto);
             total = total.add(producto.getPrecio());
         }
 
-        // Se crea la venta con la fecha actual del servidor.
+        // La fecha la asigna el servidor, no el cliente.
         Venta venta = Venta.builder()
                 .usuario(usuario)
-                .productos(productos)
+                .productos(productosVendidos)
                 .total(total)
                 .fecha(LocalDateTime.now())
                 .build();
 
-        return ventaRepository.save(venta);
+        // Al guardar la venta se otorgan los puntos de fidelización dentro de la misma transacción.
+        Venta guardada = ventaRepository.save(venta);
+        fidelizacionService.otorgarPuntosPorCompra(guardada);
+        return guardada;
     }
 
     @Override

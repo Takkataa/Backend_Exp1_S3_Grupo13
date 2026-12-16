@@ -159,8 +159,8 @@ class CitaServiceImplTest {
 
     @Test
     void debeCancelarCitaConservandolaConEstadoCancelada() {
-        // Antes esta prueba esperaba deleteById, es decir, validaba el defecto. Ahora describe lo que
-        // el sistema debería hacer: la cita se conserva con estado "Cancelada".
+        // La prueba verifica que cancelar no elimina la cita: el registro se conserva con estado
+        // "Cancelada" y el historial de la mascota no se pierde.
         Cita cita = Cita.builder()
                 .id(1L)
                 .estado("Agendada")

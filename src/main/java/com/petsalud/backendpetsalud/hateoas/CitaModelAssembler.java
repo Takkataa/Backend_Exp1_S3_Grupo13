@@ -20,7 +20,7 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
  * Las acciones solo aparecen mientras la cita está Agendada: una cita Completada o Cancelada ya no se
  * puede modificar, así que el cliente de la API ni siquiera recibe esos enlaces (el estado decide los enlaces).
  * Las URLs se construyen con linkTo(methodOn(...)): si cambia una ruta en el controlador,
- * los enlaces se actualizan solos.
+ * los enlaces se actualizan automáticamente.
  */
 @Component
 public class CitaModelAssembler implements RepresentationModelAssembler<Cita, EntityModel<Cita>> {

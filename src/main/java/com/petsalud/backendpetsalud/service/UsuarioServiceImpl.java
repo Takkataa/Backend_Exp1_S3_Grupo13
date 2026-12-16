@@ -29,7 +29,7 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     public Usuario registrarUsuario(Usuario usuario) {
-        // El registro publico SIEMPRE crea clientes (evita escalada de privilegios)
+        // El registro público siempre asigna el rol CLIENTE, lo que impide una escalada de privilegios.
         usuario.setRol(Rol.CLIENTE);
         // Reutiliza la validación de email duplicado y el cifrado de contraseña.
         return guardarUsuario(usuario);
@@ -37,7 +37,7 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     @Override
     public Usuario crearUsuarioInterno(Usuario usuario) {
-        // Solo ADMIN llega aqui (ver UsuarioController): permite crear VETERINARIO / ADMIN
+        // Solo un ADMIN llega a este método (ver UsuarioController); permite crear cuentas VETERINARIO o ADMIN.
         if (usuario.getRol() == null) {
             throw new IllegalArgumentException("El rol es obligatorio");
         }
@@ -45,12 +45,12 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     private Usuario guardarUsuario(Usuario usuario) {
-        // Verificar si el email ya está registrado
+        // El servicio rechaza el registro si el email ya está en uso.
         Optional<Usuario> usuarioExistente = usuarioRepository.findByEmail(usuario.getEmail());
         if (usuarioExistente.isPresent()) {
             throw new IllegalArgumentException("El email ya está registrado");
         }
-        // Contraseña almacenada con hash BCrypt, nunca en texto plano
+        // La contraseña se almacena como hash BCrypt, nunca en texto plano.
         usuario.setPassword(passwordEncoder.encode(usuario.getPassword()));
         return usuarioRepository.save(usuario);
     }
@@ -73,7 +73,7 @@ public class UsuarioServiceImpl implements UsuarioService {
             usuario.setApellido(usuarioActualizado.getApellido());
             usuario.setTelefono(usuarioActualizado.getTelefono());
             usuario.setDireccion(usuarioActualizado.getDireccion());
-            // No actualizar email ni password aquí por seguridad
+            // Por seguridad, este método no modifica el email, la contraseña ni el rol.
             return usuarioRepository.save(usuario);
         }).orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
     }

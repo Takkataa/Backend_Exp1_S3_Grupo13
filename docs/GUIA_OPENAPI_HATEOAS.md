@@ -46,6 +46,8 @@ Orden sugerido para tener datos: crear un producto, una mascota, una cita, un ex
 | **Producto** | `POST /api/productos`, `GET /api/productos/{id}` | `self`, `productos`, `actualizar-producto`, `misma-categoria` |
 | **Venta** | `POST /api/ventas?usuarioId=` con `[idProducto]`, `GET /api/ventas` (admin) | `self`, `cliente`, `ventas-cliente`, `recompensas-cliente`, un `productos` por cada producto vendido |
 | **Recompensa** | `POST /api/recompensas/usuario/{id}`, `GET /api/recompensas/{id}` | `self`, `usuario`, `recompensas-usuario`, `compras-usuario` |
+| **Pedido a proveedor** | `GET /api/pedidos-proveedor/{id}`, `PUT /api/pedidos-proveedor/{id}/recibir` | `self`, `pedidos`, `producto` y, solo mientras está Pendiente, `recibir` |
+| **Reporte de más vendidos** | `GET /api/reportes/productos-mas-vendidos` | cada fila: `producto`; la colección: `self`, `productos` |
 
 Además:
 

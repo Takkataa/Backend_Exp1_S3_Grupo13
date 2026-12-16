@@ -80,7 +80,7 @@ public class AuthController {
         } catch (AuthenticationException e) {
             // Queda registrado (sin la contraseña) para detectar intentos de fuerza bruta.
             auditoria.loginFallido(request.email(), httpRequest);
-            // Mensaje generico: no revela si fallo el email o la contrasena
+            // Mensaje genérico: no revela si falló el email o la contraseña, para no dar pistas a un atacante.
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Credenciales invalidas");
         }
     }

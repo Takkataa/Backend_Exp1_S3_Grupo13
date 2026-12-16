@@ -1,19 +1,20 @@
 # Backend Clínica PetSalud
 
 API REST de la Clínica PetSalud con seguridad basada en **Spring Security + JWT**.
-Proyecto de la asignatura Desarrollo Backend II (PBY2202). Semana 8: documentación de la API con **OpenAPI / Swagger UI** y enlaces dinámicos con **HATEOAS**, sobre la seguridad y las pruebas de las semanas anteriores. También incorpora las reglas de negocio pedidas en la retroalimentación de la Sumativa 2.
+Proyecto de la asignatura Desarrollo Backend II (PBY2202). **Evaluación Final (Semana 9):** se agregan las funciones del caso PetSalud que faltaban (puntos automáticos, pedidos a proveedor, reporte de más vendidos y recordatorios automáticos). Semana 8: documentación de la API con **OpenAPI / Swagger UI** y enlaces dinámicos con **HATEOAS**, sobre la seguridad y las pruebas de las semanas anteriores. También incorpora las reglas de negocio pedidas en la retroalimentación de la Sumativa 2.
 
 **Repositorio:** https://github.com/Takkataa/Backend_Exp1_S3_Grupo13
 
 ## Entregas de este repositorio
 
-El nombre `Backend_Exp1_S3_Grupo13` viene de la primera entrega (Experiencia 1, Semana 3). Se mantuvo para no romper los enlaces ya entregados; el repositorio contiene la evolución completa del proyecto. La rama `main` siempre tiene la **versión más reciente (Semana 8)**. Cada entrega anterior se puede revisar en su commit:
+El nombre `Backend_Exp1_S3_Grupo13` viene de la primera entrega (Experiencia 1, Semana 3). Se mantuvo para no romper los enlaces ya entregados; el repositorio contiene la evolución completa del proyecto. La rama `main` siempre tiene la **versión más reciente (Evaluación Final, Semana 9)**. Cada entrega anterior se puede revisar en su commit:
 
 | Entrega | Contenido | Commit |
 |---|---|---|
 | Sumativa 1 (Semana 3) | Seguridad con Spring Security + JWT, roles y Docker Compose | `3d63fd0` (8 nov 2026) |
 | Sumativa 2 (Semana 6) | 118 pruebas (seguridad, servicios), H2, JaCoCo y auditoría de seguridad | `b76653e` (30 nov 2026) |
-| Sumativa 3 (Semana 8) | OpenAPI / Swagger UI, HATEOAS y mejoras según la retroalimentación de la Sumativa 2 | `main` (diciembre 2026) |
+| Sumativa 3 (Semana 8) | OpenAPI / Swagger UI, HATEOAS y mejoras según la retroalimentación de la Sumativa 2 | 152 pruebas (14 dic 2026) |
+| Evaluación Final (Semana 9) | Puntos automáticos, reporte de más vendidos, recordatorios automáticos y pedidos a proveedor | `main` (diciembre 2026) |
 
 Para ver una entrega anterior: `git checkout <commit>` (y `git checkout main` para volver).
 
@@ -22,14 +23,15 @@ Para ver una entrega anterior: `git checkout <commit>` (y `git checkout main` pa
 - Autenticación con **JWT** (sin sesiones): el cliente hace login y envía el token en cada solicitud.
 - Contraseñas cifradas con **BCrypt**.
 - Autorización por **roles** (`@PreAuthorize`) y por propiedad del recurso (un cliente solo ve lo suyo).
-- 47 endpoints: usuarios, mascotas, citas, expedientes médicos, productos, ventas, notificaciones y recompensas.
+- 52 endpoints: usuarios, mascotas, citas, expedientes médicos, productos, ventas, notificaciones, recompensas, pedidos a proveedor y reportes.
 - **Documentación OpenAPI 3** generada con springdoc: contrato en `/v3/api-docs` e interfaz interactiva en `/swagger-ui.html`.
 - **HATEOAS (formato HAL)**: las respuestas de mascotas, citas, expedientes, productos, ventas y recompensas incluyen `_links` hacia los recursos relacionados y las acciones disponibles.
 - **Errores coherentes**: los datos inválidos responden 400 y los conflictos 409, con un cuerpo estándar `application/problem+json` (RFC 7807).
 - **Reglas de negocio** (retroalimentación de la Sumativa 2): las citas se cancelan sin borrarse, los estados siguen transiciones válidas, no se agenda dos veces al mismo veterinario a la misma hora, los expedientes incompletos se rechazan y la venta es atómica.
+- **Funciones del caso PetSalud** (Evaluación Final): cada compra suma puntos automáticamente, el stock bajo genera pedidos a proveedor, hay un reporte de productos más vendidos y los recordatorios de citas se envían solos cada día.
 - Ejecución con **Docker Compose** (API + MySQL).
 - **Monitoreo de seguridad**: logins fallidos, accesos denegados (403) y solicitudes sin token (401) quedan en el log.
-- **152 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
+- **170 pruebas automáticas** (JUnit 5 + Mockito): servicios, reglas de negocio, funciones del caso, seguridad, contrato OpenAPI y enlaces HATEOAS, con reporte de cobertura JaCoCo.
 
 ## Requisitos
 
@@ -65,6 +67,9 @@ Para entrar desde otro equipo usa `http://<IP-del-servidor>:8080` (IP con `hostn
 | `JWT_SECRET` | Clave para firmar tokens: Base64, mínimo 32 bytes. **Obligatoria: sin ella la API no arranca** (no hay clave de respaldo) |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Primer administrador, se crea solo al arrancar |
 | `APP_PORT`, `DB_HOST_PORT` | Puertos del equipo: API (8080) y MySQL (3307, solo local) |
+| `INVENTARIO_UMBRAL_STOCK`, `INVENTARIO_CANTIDAD_REPOSICION` | Bajo qué stock se pide al proveedor y cuántas unidades (por defecto 5 y 20) |
+| `FIDELIZACION_PESOS_POR_PUNTO` | Pesos de compra por cada punto (por defecto 100) |
+| `RECORDATORIOS_CRON` | Hora del envío diario de recordatorios (por defecto `0 0 9 * * *`, 9:00 de Chile; `-` lo desactiva) |
 
 El archivo `.env` **no se sube a Git** (está en `.gitignore`); solo se sube `.env.example`.
 
@@ -161,7 +166,7 @@ Guía completa para probar y documentar (enlaces de cada entidad, checklist de S
 
 Las pruebas usan una base **H2 en memoria**, así que **no necesitan MySQL ni Docker**: solo Java 17+.
 
-La batería incluye **94 pruebas de seguridad y arranque**, **29 pruebas unitarias de servicios** (11 de Cita y 6 de ExpedienteMedico, Mascota y Venta), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica) y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
+La batería incluye **94 pruebas de seguridad y arranque**, **41 pruebas unitarias de servicios** (11 de Cita; 9 de Venta; 6 de ExpedienteMedico y Mascota; 5 de inventario; 2 de fidelización y 2 de recordatorios), **8 pruebas de reglas de negocio** (7 a través de la API y 1 de venta atómica), **6 pruebas de las funciones del caso** a través de la API y **21 pruebas de documentación** (8 del contrato OpenAPI y 13 de enlaces HATEOAS). Las pruebas unitarias utilizan Mockito para simular los repositorios; las de integración verifican autenticación y permisos con Spring Security y MockMvc.
 
 Desde la raíz del proyecto, en Linux o macOS:
 
@@ -175,7 +180,7 @@ En Windows PowerShell o en la terminal de VS Code:
 .\mvnw.cmd clean test
 ```
 
-La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 13 pruebas de reglas de negocio, para un total de **152**.
+La ejecución registrada el **30 de noviembre de 2026** (semana 6) terminó con **BUILD SUCCESS: 118 pruebas, 0 fallas, 0 errores y 0 omitidas**. En la semana 8 se agregaron 21 pruebas de documentación (139, ejecución del 12 de diciembre de 2026: BUILD SUCCESS) y luego 13 pruebas de reglas de negocio (152). Para la Evaluación Final se agregaron 16 pruebas de las funciones del caso y 2 de ventas con unidades repetidas, para un total de **170**.
 
 | Métrica global JaCoCo | Cobertura |
 |---|---|
@@ -243,6 +248,17 @@ Cada mejora se hizo con el ciclo **rojo → verde**: primero se escribió la pru
 
 Pendiente: la revisión de horario no bloquea dos solicitudes **simultáneas** para el mismo horario. Para eso haría falta un bloqueo en la base de datos (por ejemplo, `@Lock(PESSIMISTIC_WRITE)` sobre la agenda del veterinario) y una prueba con dos hilos.
 
+## Funciones del caso PetSalud (Evaluación Final)
+
+| Necesidad del caso | Cómo funciona | Endpoint | Rol |
+|---|---|---|---|
+| Sistema de puntos por compras | Cada venta crea una recompensa automática: 1 punto por cada $100 del total | Automático en `POST /api/ventas`; se consulta en `GET /api/recompensas/usuario/{id}` | — |
+| Pedidos automáticos a proveedores | Si una venta deja un producto con menos de 5 unidades, se genera un pedido de 20 unidades (uno solo mientras esté pendiente). Al recibirlo, se suma al stock | `GET /api/pedidos-proveedor`, `GET /api/pedidos-proveedor/{id}`, `PUT /api/pedidos-proveedor/{id}/recibir` | ADMIN |
+| Reportes de productos más demandados | Ranking por unidades vendidas y monto, en un período opcional | `GET /api/reportes/productos-mas-vendidos?desde=&hasta=&top=` | ADMIN |
+| Recordatorios automáticos de controles y vacunas | Todos los días a las 9:00 se avisa al dueño de cada cita Agendada del día siguiente, sin repetir avisos | Automático; también a mano con `POST /api/recordatorios/enviar?fecha=` | ADMIN |
+
+Las cuatro funciones son parte de la misma transacción o servicio que las origina, están documentadas en Swagger (secciones "Pedidos a proveedor", "Reportes" y "Notificaciones") y los pedidos y el reporte responden con enlaces HATEOAS (`recibir` solo aparece mientras el pedido está pendiente).
+
 ## Monitoreo de seguridad
 
 La clase `SecurityAuditLogger` registra en el log los eventos de seguridad, siempre con el prefijo `SEGURIDAD`:
@@ -277,6 +293,19 @@ docker compose logs -f app | grep --line-buffered SEGURIDAD   # en vivo
 
 Los datos de MySQL viven en el volumen `petsalud-db-data`: reconstruir la API no los borra.
 
+### Datos de demostración
+
+Para partir con una base limpia y datos ordenados (sin registros de pruebas anteriores):
+
+```bash
+docker compose down -v                  # borra la base de datos
+docker compose up -d --build            # la crea vacía; DataInitializer crea el ADMIN
+docker compose logs -f app              # espera "Started BackendpetsaludApplication" y sal con Ctrl+C
+python3 scripts/cargar_datos_demo.py    # carga los datos a través de la API
+```
+
+El script crea 2 veterinarios, 2 clientes (`carla@mail.cl` y `diego@mail.cl`), 3 mascotas, 5 productos, 3 citas (una para mañana, que recibe el recordatorio) y un registro de expediente médico. No crea ventas, puntos, pedidos a proveedor ni notificaciones: esas funciones se generan durante la demostración. La contraseña de los usuarios de demostración es `Demo2026!` (se cambia con la variable `DEMO_PASSWORD`); el script solo se ejecuta sobre una base recién creada.
+
 ## Seguridad en resumen
 
 - JWT firmado (HMAC-SHA) con expiración de 1 hora; el secreto sale **solo** de la variable `JWT_SECRET`: no hay clave de respaldo en el código y, si falta, la API no arranca.
@@ -292,17 +321,18 @@ Los datos de MySQL viven en el volumen `petsalud-db-data`: reconstruir la API no
 
 ```
 src/main/java/com/petsalud/backendpetsalud/
-├── config/       OpenApiConfig: datos del contrato OpenAPI y esquema de seguridad JWT
+├── config/       OpenApiConfig (contrato OpenAPI y esquema JWT) y ProgramacionConfig (tareas programadas)
 ├── controller/   Endpoints REST (@PreAuthorize + anotaciones OpenAPI) y ManejadorGlobalErrores
 ├── hateoas/      Ensambladores que agregan los enlaces HATEOAS a cada entidad
 ├── service/      Lógica de negocio
 ├── repository/   Acceso a datos (Spring Data JPA)
 ├── entity/       Entidades JPA y enum Rol
-├── dto/          Objetos del login
+├── dto/          Objetos del login y fila del reporte de más vendidos
 └── security/     SecurityConfig, JwtUtil, JwtAuthenticationFilter, UsuarioDetailsService,
                   UsuarioDetails, AuthorizationService, DataInitializer
 src/test/          Pruebas JUnit (ver sección "Pruebas automáticas")
 docs/             Guía completa, pruebas de seguridad y colección de Postman
+scripts/          cargar_datos_demo.py (datos de demostración ordenados)
 Dockerfile · docker-compose.yml · .env.example
 ```
 

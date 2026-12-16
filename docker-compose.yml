@@ -44,6 +44,12 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       # URL base que muestra Swagger UI y que usa Postman al importar el contrato OpenAPI
       OPENAPI_SERVER_URL: ${OPENAPI_SERVER_URL:-http://localhost:8080}
+      # Reglas del caso: reposición de inventario, puntos por compra y hora de los recordatorios
+      INVENTARIO_UMBRAL_STOCK: ${INVENTARIO_UMBRAL_STOCK:-5}
+      INVENTARIO_CANTIDAD_REPOSICION: ${INVENTARIO_CANTIDAD_REPOSICION:-20}
+      FIDELIZACION_PESOS_POR_PUNTO: ${FIDELIZACION_PESOS_POR_PUNTO:-100}
+      RECORDATORIOS_CRON: ${RECORDATORIOS_CRON:-0 0 9 * * *}
+      TZ: America/Santiago
     ports:
       - "${APP_PORT:-8080}:8080"
 
