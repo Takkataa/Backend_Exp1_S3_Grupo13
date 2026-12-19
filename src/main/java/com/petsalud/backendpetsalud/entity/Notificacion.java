@@ -2,6 +2,7 @@ package com.petsalud.backendpetsalud.entity;
 
 import jakarta.persistence.*;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.hateoas.server.core.Relation;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,6 +14,7 @@ import java.time.LocalDateTime;
  * Entidad JPA de una notificación enviada a un usuario (tabla "notificaciones").
  */
 @Schema(description = "Notificación enviada a un usuario")
+@Relation(itemRelation = "notificacion", collectionRelation = "notificaciones") // nombres en las respuestas HAL
 @Entity
 @Table(name = "notificaciones")
 @Data

@@ -3,6 +3,7 @@ package com.petsalud.backendpetsalud.entity;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.hateoas.server.core.Relation;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,6 +19,7 @@ import java.util.List;
  * Lombok genera getters, setters, constructores y builder, por eso no se ven en el código.
  */
 @Schema(description = "Usuario del sistema: cliente, veterinario o administrador")
+@Relation(itemRelation = "usuario", collectionRelation = "usuarios") // nombres en las respuestas HAL
 @Entity
 @Table(name = "usuarios")
 @Data

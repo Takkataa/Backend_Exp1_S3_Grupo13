@@ -114,7 +114,7 @@ Las pruebas no necesitan Docker ni MySQL, solo Java 17:
 ./mvnw clean test          # Windows: .\mvnw.cmd clean test
 ```
 
-Se ejecutan 170 pruebas. El reporte de cobertura queda en `target/site/jacoco/index.html`.
+Se ejecutan 176 pruebas. El reporte de cobertura queda en `target/site/jacoco/index.html`.
 
 ## Comandos útiles
 

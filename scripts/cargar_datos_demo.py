@@ -24,8 +24,8 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 def leer_env(ruta=".env"):
@@ -67,6 +67,14 @@ def llamar(metodo, ruta, token=None, cuerpo=None, params=None):
         sys.exit(f"No se pudo conectar con {BASE} ({error.reason}). ¿Está levantada la aplicación?")
 
 
+def zona_chile():
+    """Zona horaria de Chile. Windows no trae la base de zonas horarias, así que se usa UTC-3 como respaldo."""
+    try:
+        return ZoneInfo("America/Santiago")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=-3))
+
+
 def login(email, password):
     return llamar("POST", "/api/login", cuerpo={"email": email, "password": password})["token"]
 
@@ -79,7 +87,8 @@ def main():
 
     # El script solo trabaja sobre una base recién creada, para no mezclar datos de demostración
     # con datos de prueba anteriores.
-    if len(llamar("GET", "/api/usuarios", admin)) > 1:
+    usuarios = llamar("GET", "/api/usuarios", admin).get("_embedded", {}).get("usuarios", [])
+    if len(usuarios) > 1:
         sys.exit("La base ya tiene usuarios además del ADMIN. Vacíela primero con: docker compose down -v")
 
     print("Creando usuarios...")
@@ -128,7 +137,7 @@ def main():
         ids_productos[nombre] = creado["id"]
 
     print("Creando citas y expediente...")
-    hoy = datetime.now(ZoneInfo("America/Santiago")).date()
+    hoy = datetime.now(zona_chile()).date()
     manana = hoy + timedelta(days=1)
     pasado = hoy + timedelta(days=2)
 

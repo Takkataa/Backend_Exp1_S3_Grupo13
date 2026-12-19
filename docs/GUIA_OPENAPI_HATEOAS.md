@@ -11,7 +11,7 @@ Esta guía explica qué se implementó en el código y cómo probarlo para las e
 | `OpenApiConfig` | `config/` | Título, versión, descripción, servidor, grupos (tags) y esquema de seguridad JWT `bearerAuth` |
 | Anotaciones `@Tag`, `@Operation`, `@ApiResponses`, `@Parameter` y ejemplos | Los 9 controladores | Cada uno de los 47 endpoints tiene resumen, descripción, roles permitidos, parámetros con ejemplo y códigos de respuesta (200/201/204/400/401/403/404) |
 | `@Schema` con ejemplos | Entidades | Swagger UI muestra modelos con valores de ejemplo; los campos que asigna el servidor (id, fecha, total) aparecen como solo lectura |
-| 6 ensambladores `*ModelAssembler` | `hateoas/` | Agregan los enlaces de Mascota, Cita, Expediente, Producto, Venta y Recompensa |
+| 9 ensambladores `*ModelAssembler` | `hateoas/` | Agregan los enlaces de Mascota, Cita, Expediente, Producto, Venta, Recompensa, Pedido a proveedor, Usuario y Notificación |
 | Endpoints nuevos | `GET /api/citas`, `GET /api/expedientes`, `GET /api/mascotas` | Rutas básicas que pide el enunciado (listar todas) |
 | `POST` → **201 Created** + cabecera `Location` | 6 controladores | Respuesta REST estándar al crear un recurso |
 | `ManejadorGlobalErrores` | `controller/` | Los errores de datos responden **400** y los conflictos **409**, con `application/problem+json`, en lugar de 500 |
@@ -46,6 +46,8 @@ Orden sugerido para tener datos: crear un producto, una mascota, una cita, un ex
 | **Producto** | `POST /api/productos`, `GET /api/productos/{id}` | `self`, `productos`, `actualizar-producto`, `misma-categoria` |
 | **Venta** | `POST /api/ventas?usuarioId=` con `[idProducto]`, `GET /api/ventas` (admin) | `self`, `cliente`, `ventas-cliente`, `recompensas-cliente`, un `productos` por cada producto vendido |
 | **Recompensa** | `POST /api/recompensas/usuario/{id}`, `GET /api/recompensas/{id}` | `self`, `usuario`, `recompensas-usuario`, `compras-usuario` |
+| **Usuario** | `GET /api/usuarios/{id}`, `GET /api/usuarios` (admin) | `self`, `usuarios`, `actualizar`, `notificaciones`; si es CLIENTE, además `mascotas`, `compras` y `recompensas`; si es VETERINARIO, `agenda` |
+| **Notificación** | `GET /api/notificaciones/{id}`, `GET /api/notificaciones/usuario/{id}` | `self`, `notificaciones`, `no-leidas`, `usuario` y, **solo mientras no se ha leído**, `marcar-leida` |
 | **Pedido a proveedor** | `GET /api/pedidos-proveedor/{id}`, `PUT /api/pedidos-proveedor/{id}/recibir` | `self`, `pedidos`, `producto` y, solo mientras está Pendiente, `recibir` |
 | **Reporte de más vendidos** | `GET /api/reportes/productos-mas-vendidos` | cada fila: `producto`; la colección: `self`, `productos` |
 

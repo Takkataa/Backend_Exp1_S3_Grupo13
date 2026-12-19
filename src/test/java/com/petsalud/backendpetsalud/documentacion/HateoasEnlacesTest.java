@@ -2,10 +2,12 @@ package com.petsalud.backendpetsalud.documentacion;
 
 import com.petsalud.backendpetsalud.entity.Cita;
 import com.petsalud.backendpetsalud.entity.ExpedienteMedico;
+import com.petsalud.backendpetsalud.entity.Notificacion;
 import com.petsalud.backendpetsalud.entity.Recompensa;
 import com.petsalud.backendpetsalud.entity.Venta;
 import com.petsalud.backendpetsalud.repository.CitaRepository;
 import com.petsalud.backendpetsalud.repository.ExpedienteMedicoRepository;
+import com.petsalud.backendpetsalud.repository.NotificacionRepository;
 import com.petsalud.backendpetsalud.repository.RecompensaRepository;
 import com.petsalud.backendpetsalud.repository.VentaRepository;
 import com.petsalud.backendpetsalud.support.SeguridadTestBase;
@@ -29,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Verifica que las respuestas de las 6 entidades principales incluyan enlaces HATEOAS (formato HAL)
+ * Verifica que las respuestas de las entidades del caso incluyan enlaces HATEOAS (formato HAL)
  * y que esos enlaces apunten a las rutas correctas de los recursos relacionados.
  */
 class HateoasEnlacesTest extends SeguridadTestBase {
@@ -38,11 +40,13 @@ class HateoasEnlacesTest extends SeguridadTestBase {
     @Autowired private ExpedienteMedicoRepository expedienteRepository;
     @Autowired private VentaRepository ventaRepository;
     @Autowired private RecompensaRepository recompensaRepository;
+    @Autowired private NotificacionRepository notificacionRepository;
 
     private Cita cita;
     private ExpedienteMedico expediente;
     private Venta venta;
     private Recompensa recompensa;
+    private Notificacion notificacion;
 
     @BeforeEach
     void crearRegistrosRelacionados() {
@@ -68,6 +72,12 @@ class HateoasEnlacesTest extends SeguridadTestBase {
         recompensa = recompensaRepository.save(Recompensa.builder()
                 .puntos(150).descripcion("Compra superior a $15.000")
                 .fecha(LocalDateTime.now())
+                .usuario(cliente)
+                .build());
+
+        notificacion = notificacionRepository.save(Notificacion.builder()
+                .mensaje("Recordatorio: Luna tiene una cita mañana a las 10:00")
+                .tipo("Recordatorio").fecha(LocalDateTime.now()).leida(false)
                 .usuario(cliente)
                 .build());
     }
@@ -228,6 +238,90 @@ class HateoasEnlacesTest extends SeguridadTestBase {
                 .andExpect(jsonPath("$._links['recompensas-usuario'].href",
                         endsWith("/api/recompensas/usuario/" + cliente.getId())))
                 .andExpect(jsonPath("$._links['compras-usuario'].href", endsWith("/api/ventas/usuario/" + cliente.getId())));
+    }
+
+    // ---------- Notificación (retroalimentación de la Sumativa 3) ----------
+
+    @Test
+    @DisplayName("Notificación: enlaces a la bandeja, a las no leídas, al usuario y a la acción marcar-leida")
+    void notificacion_incluyeEnlacesRelacionados() throws Exception {
+        Long clienteId = cliente.getId();
+        get("/api/notificaciones/" + notificacion.getId(), tokenCliente)
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaTypes.HAL_JSON))
+                .andExpect(jsonPath("$.leida").value(false))
+                .andExpect(jsonPath("$._links.self.href", endsWith("/api/notificaciones/" + notificacion.getId())))
+                .andExpect(jsonPath("$._links.notificaciones.href", endsWith("/api/notificaciones/usuario/" + clienteId)))
+                .andExpect(jsonPath("$._links['no-leidas'].href",
+                        endsWith("/api/notificaciones/usuario/" + clienteId + "/no-leidas")))
+                .andExpect(jsonPath("$._links.usuario.href", endsWith("/api/usuarios/" + clienteId)))
+                .andExpect(jsonPath("$._links['marcar-leida'].href",
+                        endsWith("/api/notificaciones/" + notificacion.getId() + "/leida")));
+    }
+
+    @Test
+    @DisplayName("Notificación leída: el enlace marcar-leida desaparece de la respuesta")
+    void notificacion_leidaYaNoOfreceMarcarLeida() throws Exception {
+        put("/api/notificaciones/" + notificacion.getId() + "/leida", tokenCliente)
+                .andExpect(status().isNoContent());
+
+        get("/api/notificaciones/" + notificacion.getId(), tokenCliente)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.leida").value(true))
+                .andExpect(jsonPath("$._links['marcar-leida']").doesNotExist())
+                .andExpect(jsonPath("$._links.notificaciones.href").exists());
+    }
+
+    @Test
+    @DisplayName("GET /api/notificaciones/usuario/{id}: colección HAL con _embedded.notificaciones")
+    void notificaciones_coleccionHal() throws Exception {
+        Long clienteId = cliente.getId();
+        get("/api/notificaciones/usuario/" + clienteId, tokenCliente)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.notificaciones[0].id").value(notificacion.getId()))
+                .andExpect(jsonPath("$._embedded.notificaciones[0]._links['marcar-leida'].href").exists())
+                .andExpect(jsonPath("$._links.self.href", endsWith("/api/notificaciones/usuario/" + clienteId)))
+                .andExpect(jsonPath("$._links['no-leidas'].href",
+                        endsWith("/api/notificaciones/usuario/" + clienteId + "/no-leidas")));
+    }
+
+    // ---------- Usuario (retroalimentación de la Sumativa 3) ----------
+
+    @Test
+    @DisplayName("Usuario CLIENTE: enlaces a sus mascotas, compras, recompensas y notificaciones")
+    void usuarioCliente_incluyeEnlacesSegunRol() throws Exception {
+        Long clienteId = cliente.getId();
+        get("/api/usuarios/" + clienteId, tokenCliente)
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaTypes.HAL_JSON))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$._links.self.href", endsWith("/api/usuarios/" + clienteId)))
+                .andExpect(jsonPath("$._links.actualizar.href", endsWith("/api/usuarios/" + clienteId)))
+                .andExpect(jsonPath("$._links.mascotas.href", endsWith("/api/mascotas/propietario/" + clienteId)))
+                .andExpect(jsonPath("$._links.compras.href", endsWith("/api/ventas/usuario/" + clienteId)))
+                .andExpect(jsonPath("$._links.recompensas.href", endsWith("/api/recompensas/usuario/" + clienteId)))
+                .andExpect(jsonPath("$._links.notificaciones.href", endsWith("/api/notificaciones/usuario/" + clienteId)))
+                .andExpect(jsonPath("$._links.agenda").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("Usuario VETERINARIO: enlace a su agenda de citas, sin enlaces de cliente")
+    void usuarioVeterinario_incluyeAgenda() throws Exception {
+        Long vetId = veterinario.getId();
+        get("/api/usuarios/" + vetId, tokenAdmin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.agenda.href", endsWith("/api/citas/veterinario/" + vetId)))
+                .andExpect(jsonPath("$._links.mascotas").doesNotExist())
+                .andExpect(jsonPath("$._links.compras").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("GET /api/usuarios (ADMIN): colección HAL con _embedded.usuarios y enlace self")
+    void usuarios_coleccionHal() throws Exception {
+        get("/api/usuarios", tokenAdmin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.usuarios[0]._links.self.href").exists())
+                .andExpect(jsonPath("$._links.self.href", endsWith("/api/usuarios")));
     }
 
     // ---------- Seguridad intacta ----------

@@ -8,12 +8,18 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.petsalud.backendpetsalud.entity.Notificacion;
+import com.petsalud.backendpetsalud.hateoas.NotificacionModelAssembler;
 import com.petsalud.backendpetsalud.service.NotificacionService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 /**
  * Endpoints REST de notificaciones (/api/notificaciones).
@@ -26,6 +32,10 @@ public class NotificacionController {
     // Servicio con la lógica de negocio.
     @Autowired
     private NotificacionService notificacionService;
+
+    // Agrega los enlaces HATEOAS a cada notificación.
+    @Autowired
+    private NotificacionModelAssembler assembler;
 
     /**
      * POST /api/notificaciones/usuario/{usuarioId}
@@ -41,13 +51,13 @@ public class NotificacionController {
     })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN')")
     @PostMapping("/usuario/{usuarioId}")
-    public ResponseEntity<Notificacion> enviarNotificacion(
+    public ResponseEntity<EntityModel<Notificacion>> enviarNotificacion(
             @Parameter(description = "Id del usuario", example = "3") @PathVariable Long usuarioId,
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Mensaje y tipo",
                     content = @Content(examples = @ExampleObject(name = "Recordatorio", value = "{\"mensaje\": \"Recordatorio: control de Firulais el 15/12 a las 10:30\", \"tipo\": \"Recordatorio\"}")))
             @RequestBody Notificacion notificacion) {
         Notificacion nuevaNotificacion = notificacionService.enviarNotificacion(usuarioId, notificacion);
-        return ResponseEntity.ok(nuevaNotificacion);
+        return ResponseEntity.ok(assembler.toModel(nuevaNotificacion));
     }
 
     /**
@@ -64,8 +74,9 @@ public class NotificacionController {
     })
     @PreAuthorize("hasAnyRole('VETERINARIO','ADMIN') or @authz.esDuenoNotificacion(#id)")
     @GetMapping("/{id}")
-    public ResponseEntity<Notificacion> obtenerNotificacionPorId(@Parameter(description = "Id de la notificación", example = "4") @PathVariable Long id) {
+    public ResponseEntity<EntityModel<Notificacion>> obtenerNotificacionPorId(@Parameter(description = "Id de la notificación", example = "4") @PathVariable Long id) {
         return notificacionService.obtenerNotificacionPorId(id)
+                .map(assembler::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -83,9 +94,12 @@ public class NotificacionController {
     })
     @PreAuthorize("hasRole('ADMIN') or @authz.esUsuario(#usuarioId)")
     @GetMapping("/usuario/{usuarioId}")
-    public ResponseEntity<List<Notificacion>> listarNotificacionesPorUsuario(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long usuarioId) {
-        List<Notificacion> notificaciones = notificacionService.listarNotificacionesPorUsuario(usuarioId);
-        return ResponseEntity.ok(notificaciones);
+    public ResponseEntity<CollectionModel<EntityModel<Notificacion>>> listarNotificacionesPorUsuario(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long usuarioId) {
+        List<EntityModel<Notificacion>> notificaciones = notificacionService.listarNotificacionesPorUsuario(usuarioId)
+                .stream().map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(notificaciones,
+                linkTo(methodOn(NotificacionController.class).listarNotificacionesPorUsuario(usuarioId)).withSelfRel(),
+                linkTo(methodOn(NotificacionController.class).listarNotificacionesNoLeidas(usuarioId)).withRel("no-leidas")));
     }
 
     /**
@@ -101,9 +115,12 @@ public class NotificacionController {
     })
     @PreAuthorize("hasRole('ADMIN') or @authz.esUsuario(#usuarioId)")
     @GetMapping("/usuario/{usuarioId}/no-leidas")
-    public ResponseEntity<List<Notificacion>> listarNotificacionesNoLeidas(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long usuarioId) {
-        List<Notificacion> notificaciones = notificacionService.listarNotificacionesNoLeidas(usuarioId);
-        return ResponseEntity.ok(notificaciones);
+    public ResponseEntity<CollectionModel<EntityModel<Notificacion>>> listarNotificacionesNoLeidas(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long usuarioId) {
+        List<EntityModel<Notificacion>> notificaciones = notificacionService.listarNotificacionesNoLeidas(usuarioId)
+                .stream().map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(notificaciones,
+                linkTo(methodOn(NotificacionController.class).listarNotificacionesNoLeidas(usuarioId)).withSelfRel(),
+                linkTo(methodOn(NotificacionController.class).listarNotificacionesPorUsuario(usuarioId)).withRel("notificaciones")));
     }
 
     /**

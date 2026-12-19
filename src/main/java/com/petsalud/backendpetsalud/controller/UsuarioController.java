@@ -9,13 +9,19 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.petsalud.backendpetsalud.entity.Usuario;
+import com.petsalud.backendpetsalud.hateoas.UsuarioModelAssembler;
 import com.petsalud.backendpetsalud.service.UsuarioService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 /**
  * Endpoints REST de usuarios (/api/usuarios).
@@ -30,6 +36,10 @@ public class UsuarioController {
     @Autowired
     private UsuarioService usuarioService;
 
+    // Agrega los enlaces HATEOAS a cada usuario.
+    @Autowired
+    private UsuarioModelAssembler assembler;
+
     // Solo el gerente (ADMIN) puede crear cuentas de empleados (VETERINARIO) u otros ADMIN.
     @Operation(summary = "Crear una cuenta interna",
             description = "Crea cuentas de VETERINARIO o ADMIN. Rol: ADMIN.")
@@ -41,11 +51,11 @@ public class UsuarioController {
     })
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/interno")
-    public ResponseEntity<Usuario> crearUsuarioInterno(
+    public ResponseEntity<EntityModel<Usuario>> crearUsuarioInterno(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Datos de la cuenta",
                     content = @Content(examples = @ExampleObject(name = "Veterinario", value = "{\"email\": \"vet@petsalud.cl\", \"password\": \"Clave123!\", \"nombre\": \"Victor\", \"rol\": \"VETERINARIO\"}")))
             @RequestBody Usuario usuario) {
-        return ResponseEntity.ok(usuarioService.crearUsuarioInterno(usuario));
+        return ResponseEntity.ok(assembler.toModel(usuarioService.crearUsuarioInterno(usuario)));
     }
 
     /**
@@ -61,12 +71,12 @@ public class UsuarioController {
     })
     @PreAuthorize("permitAll()")
     @PostMapping("/registro")
-    public ResponseEntity<Usuario> registrarUsuario(
+    public ResponseEntity<EntityModel<Usuario>> registrarUsuario(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Datos del cliente",
                     content = @Content(examples = @ExampleObject(name = "Cliente", value = "{\"email\": \"carla@mail.cl\", \"password\": \"Clave123!\", \"nombre\": \"Carla\", \"apellido\": \"Muñoz\", \"telefono\": \"+56912345678\"}")))
             @RequestBody Usuario usuario) {
         Usuario nuevoUsuario = usuarioService.registrarUsuario(usuario);
-        return ResponseEntity.ok(nuevoUsuario);
+        return ResponseEntity.ok(assembler.toModel(nuevoUsuario));
     }
 
     /**
@@ -83,8 +93,9 @@ public class UsuarioController {
     })
     @PreAuthorize("hasRole('ADMIN') or @authz.esUsuario(#id)")
     @GetMapping("/{id}")
-    public ResponseEntity<Usuario> obtenerUsuarioPorId(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long id) {
+    public ResponseEntity<EntityModel<Usuario>> obtenerUsuarioPorId(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long id) {
         return usuarioService.obtenerUsuarioPorId(id)
+                .map(assembler::toModel)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -103,9 +114,9 @@ public class UsuarioController {
     })
     @PreAuthorize("hasRole('ADMIN') or @authz.esUsuario(#id)")
     @PutMapping("/{id}")
-    public ResponseEntity<Usuario> actualizarUsuario(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long id, @RequestBody Usuario usuario) {
+    public ResponseEntity<EntityModel<Usuario>> actualizarUsuario(@Parameter(description = "Id del usuario", example = "3") @PathVariable Long id, @RequestBody Usuario usuario) {
         Usuario usuarioActualizado = usuarioService.actualizarUsuario(id, usuario);
-        return ResponseEntity.ok(usuarioActualizado);
+        return ResponseEntity.ok(assembler.toModel(usuarioActualizado));
     }
 
     /**
@@ -139,8 +150,10 @@ public class UsuarioController {
     })
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping
-    public ResponseEntity<List<Usuario>> listarUsuarios() {
-        List<Usuario> usuarios = usuarioService.listarUsuarios();
-        return ResponseEntity.ok(usuarios);
+    public ResponseEntity<CollectionModel<EntityModel<Usuario>>> listarUsuarios() {
+        List<EntityModel<Usuario>> usuarios = usuarioService.listarUsuarios().stream()
+                .map(assembler::toModel).toList();
+        return ResponseEntity.ok(CollectionModel.of(usuarios,
+                linkTo(methodOn(UsuarioController.class).listarUsuarios()).withSelfRel()));
     }
 }
